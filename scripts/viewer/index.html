@@ -19,7 +19,10 @@
   <button id="zoom-in" type="button" aria-label="확대">+</button>
 </header>
 <main id="stage">
-  <canvas id="screen" tabindex="-1"></canvas>
+  <div id="layer">
+    <canvas id="screen" tabindex="-1"></canvas>
+    <div id="hotspots" aria-hidden="true"></div>
+  </div>
   <div id="overlay"><p id="overlay-text">연결 중</p></div>
 </main>
 <footer id="keys">

@@ -169,7 +169,7 @@
     }
     if (next !== shift) {
       shift = Math.max(0, next);
-      canvas.style.transform = shift ? `translateY(${-shift}px)` : "";
+      layer.style.transform = shift ? `translateY(${-shift}px)` : "";
     }
   }
 
@@ -193,6 +193,7 @@
       shownGeneration = header.g;
       resetSink();
     }
+    renderHotspots();
   }
 
   async function onFrame(buffer) {
@@ -242,6 +243,12 @@
       if (message.t === "status") setStatus(message.state);
       else if (message.t === "tabs") renderTabs(message.items || [], message.active);
       else if (message.t === "focus") applyFocus(message);
+      else if (message.t === "fields") {
+        // Kept even if it arrives before the first frame of its page; it is
+        // applied once that page is on screen.
+        latestFields = { g: message.g, rects: Array.isArray(message.rects) ? message.rects : [] };
+        renderHotspots();
+      }
       else if (message.t === "fit") {
         fitScale = typeof message.scale === "number" ? message.scale : 1;
         renderZoom();
@@ -328,10 +335,20 @@
     synced = "";
   }
 
-  canvas.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
+  const layer = document.getElementById("layer");
+  const hotspotLayer = document.getElementById("hotspots");
+  const onHotspot = (event) => event.target instanceof HTMLInputElement && hotspotLayer.contains(event.target);
+
+  // Pointer input comes from the whole layer: the canvas and the transparent
+  // field inputs laid over it.
+  layer.addEventListener("pointerdown", (event) => {
+    const hotspot = onHotspot(event);
+    // A tap on a field input keeps its default: that native tap is what makes
+    // iOS raise the keyboard. Elsewhere the default (selection, focus loss) is
+    // not wanted.
+    if (!hotspot) event.preventDefault();
     if (event.pointerType !== "mouse" && touchId !== null) return;
-    canvas.setPointerCapture(event.pointerId);
+    if (!hotspot) layer.setPointerCapture(event.pointerId);
     const point = toRemote(event);
     // Commit any half-composed Korean syllable before focus moves.
     composing = false;
@@ -348,7 +365,7 @@
     }
   });
 
-  canvas.addEventListener("pointermove", (event) => {
+  layer.addEventListener("pointermove", (event) => {
     const point = toRemote(event);
     if (event.pointerType === "mouse") {
       queueMove({ t: "mouse", type: "mouseMoved", ...point, button: "none", buttons: event.buttons, modifiers: modifiers(event) });
@@ -369,15 +386,50 @@
     } else {
       return;
     }
-    // Focusing inside the gesture is what lets phones raise the keyboard; the
-    // focus probe that follows hides it again when the tap was not on a field.
-    sink.focus({ preventScroll: true });
+    // Mouse: focus the input bar so typing goes to the remote field. On touch
+    // screens the keyboard comes from tapping a field input (see focusin).
+    if (event.pointerType === "mouse") sink.focus({ preventScroll: true });
   }
-  canvas.addEventListener("pointerup", (event) => endPointer(event, false));
-  canvas.addEventListener("pointercancel", (event) => endPointer(event, true));
-  canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+  layer.addEventListener("pointerup", (event) => endPointer(event, false));
+  layer.addEventListener("pointercancel", (event) => endPointer(event, true));
+  layer.addEventListener("contextmenu", (event) => event.preventDefault());
 
-  canvas.addEventListener(
+  // A field input got focus from a real tap, so the keyboard is up. Hand the
+  // focus to the input bar; moving focus between inputs keeps the keyboard.
+  hotspotLayer.addEventListener("focusin", (event) => {
+    if (event.target instanceof HTMLInputElement) sink.focus({ preventScroll: true });
+  });
+
+  let latestFields = { g: -1, rects: [] };
+  function renderHotspots() {
+    const fieldRects = latestFields.g === shownGeneration ? latestFields.rects : [];
+    const rect = canvas.getBoundingClientRect();
+    const scale = frameW ? rect.width / frameW : 1;
+    const nodes = hotspotLayer.children;
+    while (nodes.length < fieldRects.length) {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.tabIndex = -1;
+      input.autocomplete = "off";
+      input.setAttribute("autocorrect", "off");
+      input.setAttribute("autocapitalize", "off");
+      input.setAttribute("aria-hidden", "true");
+      hotspotLayer.appendChild(input);
+    }
+    for (let i = 0; i < nodes.length; i += 1) {
+      const node = nodes[i];
+      const field = fieldRects[i];
+      node.hidden = !field;
+      if (!field) continue;
+      const [x, y, w, h] = field;
+      node.style.left = `${x * scale}px`;
+      node.style.top = `${y * scale}px`;
+      node.style.width = `${w * scale}px`;
+      node.style.height = `${h * scale}px`;
+    }
+  }
+
+  layer.addEventListener(
     "wheel",
     (event) => {
       event.preventDefault();
@@ -490,7 +542,7 @@
 
   sink.addEventListener("blur", () => {
     shift = 0;
-    canvas.style.transform = "";
+    layer.style.transform = "";
   });
 
   // Navigation leaves the field the input bar was typing into.

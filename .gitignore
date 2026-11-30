@@ -67,3 +67,5 @@ sdk/typescript/*.log
 /AGENTS.md
 /CLAUDE.md
 # END ImRule Generated Files
+__pycache__/
+*.pyc

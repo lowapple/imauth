@@ -85,6 +85,32 @@ MOUSE_BUTTONS = frozenset({"none", "left", "middle", "right"})
 TOUCH_TYPES = frozenset({"touchStart", "touchMove", "touchEnd", "touchCancel"})
 MAX_TOUCH_POINTS = 5
 
+FIELDS_POLL_SECS = 0.7
+MAX_FIELDS = 24
+# Visible, topmost text fields in viewport CSS pixels. The viewer lays real
+# <input> elements over them so a tap raises the phone keyboard (iOS ignores
+# focus() called from a canvas tap).
+FIELDS_PROBE = r"""
+(() => {
+  const selector = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio])' +
+    ':not([type=button]):not([type=submit]):not([type=image]):not([type=reset])' +
+    ':not([type=file]):not([type=range]):not([type=color]),textarea,[contenteditable=""],[contenteditable=true]';
+  const out = [];
+  for (const el of document.querySelectorAll(selector)) {
+    if (el.disabled || el.readOnly) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) continue;
+    const cx = Math.min(Math.max(r.left + r.width / 2, 0), innerWidth - 1);
+    const cy = Math.min(Math.max(r.top + r.height / 2, 0), innerHeight - 1);
+    const top = document.elementFromPoint(cx, cy);
+    if (!top || !(top === el || el.contains(top) || top.contains(el) || (top.tagName === "LABEL" && top.control === el))) continue;
+    out.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]);
+    if (out.length >= 24) break;
+  }
+  return out;
+})()
+"""
+
 FOCUS_PROBE = r"""
 (() => {
   let el = document.activeElement;
@@ -496,6 +522,8 @@ class ViewerSession:
         self._content_width: int | None = None
         self._fit_lock = asyncio.Lock()
         self._fit_task: asyncio.Task[None] | None = None
+        self._fields_task: asyncio.Task[None] | None = None
+        self._last_fields: str | None = None
         self._wake = asyncio.Event()
         self._last_status: str | None = None
         self._last_tabs: str | None = None
@@ -711,11 +739,16 @@ class ViewerSession:
         self._content_width = None
         try:
             await self._page.call("Page.enable")
+            # Chromium does not paint background tabs, so a tab chosen from the
+            # menu (or an opener behind its popup) would stream no frames.
+            await self._page.call("Page.bringToFront")
             await self._apply_viewport()
         except (TimeoutError, ConnectionError):
             await self._detach()
             return
         self._fit_task = asyncio.create_task(self._watch_fit(generation))
+        self._last_fields = None
+        self._fields_task = asyncio.create_task(self._watch_fields(generation))
         self._schedule_refit(reset=False)
         self._last_tabs = None
         await self._status("live")
@@ -732,6 +765,38 @@ class ViewerSession:
         await page.call("Page.startScreencast", emulation["screencast"])
         if auto:
             await self._send_json({"t": "fit", "scale": emulation["fit"]})
+
+    async def _watch_fields(self, generation: int) -> None:
+        while generation == self._generation:
+            await self._send_fields(generation)
+            await asyncio.sleep(FIELDS_POLL_SECS)
+
+    async def _send_fields(self, generation: int) -> None:
+        page = self._page
+        if page is None:
+            return
+        try:
+            result = await page.call(
+                "Runtime.evaluate", {"expression": FIELDS_PROBE, "returnByValue": True}
+            )
+        except (TimeoutError, ConnectionError):
+            return
+        rects = result.get("result", {}).get("value")
+        if not isinstance(rects, list):
+            return
+        clean = [
+            [round(float(v)) for v in rect]
+            for rect in rects[:MAX_FIELDS]
+            if isinstance(rect, list)
+            and len(rect) == 4
+            and all(
+                isinstance(v, (int, float)) and not isinstance(v, bool) for v in rect
+            )
+        ]
+        encoded = json.dumps(clean)
+        if encoded != self._last_fields and generation == self._generation:
+            self._last_fields = encoded
+            await self._send_json({"t": "fields", "g": generation, "rects": clean})
 
     def _schedule_refit(self, reset: bool) -> None:
         asyncio.create_task(self._refit(reset))
@@ -784,6 +849,9 @@ class ViewerSession:
         if self._fit_task is not None:
             self._fit_task.cancel()
             self._fit_task = None
+        if self._fields_task is not None:
+            self._fields_task.cancel()
+            self._fields_task = None
         if page is not None:
             try:
                 await page.close()
