@@ -44,6 +44,15 @@ MAX_TEXT_CHARS = 2000
 MAX_CLIENT_MESSAGE_BYTES = 64 * 1024
 JPEG_QUALITY = 60
 MAX_FRAME_EDGE_PX = 1920
+# Auto fit: pages wider than the viewer are laid out at their content width and
+# shrunk to fit, down to this scale.
+MIN_FIT_SCALE = 0.5
+FIT_TOLERANCE_PX = 4
+FIT_POLL_SECS = 2.0
+CONTENT_WIDTH_PROBE = (
+    "Math.max(document.documentElement.scrollWidth,"
+    " document.body ? document.body.scrollWidth : 0)"
+)
 
 HIDDEN_URL_PREFIXES = (
     "devtools://",
@@ -160,28 +169,45 @@ def _modifiers(message: dict[str, Any]) -> int:
     return value & MODIFIER_MASK
 
 
-def emulation_for(message: dict[str, Any]) -> dict[str, Any]:
+def emulation_for(
+    message: dict[str, Any], content_width: int | None = None
+) -> dict[str, Any]:
+    """CDP emulation for a viewer screen.
+
+    ``width``/``height`` are the viewer's CSS pixels. With ``content_width``
+    wider than that, the page is laid out at the content width and the device
+    scale shrinks so the frame still matches the viewer's pixels.
+    """
     width = round(_number(message.get("width"), 240, 2560))
     height = round(_number(message.get("height"), 240, 2560))
-    scale = round(_number(message.get("dpr", 1), 1, 2), 2)
+    dpr = round(_number(message.get("dpr", 1), 1, 2), 2)
     mobile = bool(message.get("mobile"))
     touch = bool(message.get("touch"))
-    frame_scale = min(scale, MAX_FRAME_EDGE_PX / max(width, height))
+    fit = 1.0
+    if content_width is not None and content_width > width:
+        fit = max(MIN_FIT_SCALE, width / content_width)
+    layout_width = round(width / fit)
+    layout_height = round(height / fit)
+    device_scale = round(dpr * fit, 3)
+    frame_width = layout_width * device_scale
+    frame_height = layout_height * device_scale
+    frame_cap = min(1.0, MAX_FRAME_EDGE_PX / max(frame_width, frame_height))
     return {
+        "fit": round(fit, 3),
         "metrics": {
-            "width": width,
-            "height": height,
-            "deviceScaleFactor": scale,
+            "width": layout_width,
+            "height": layout_height,
+            "deviceScaleFactor": device_scale,
             "mobile": mobile,
-            "screenWidth": width,
-            "screenHeight": height,
+            "screenWidth": layout_width,
+            "screenHeight": layout_height,
         },
         "touch": {"enabled": touch, "maxTouchPoints": MAX_TOUCH_POINTS if touch else 1},
         "screencast": {
             "format": "jpeg",
             "quality": JPEG_QUALITY,
-            "maxWidth": max(1, round(width * frame_scale)),
-            "maxHeight": max(1, round(height * frame_scale)),
+            "maxWidth": max(1, round(frame_width * frame_cap)),
+            "maxHeight": max(1, round(frame_height * frame_cap)),
             "everyNthFrame": 1,
         },
     }
@@ -466,6 +492,10 @@ class ViewerSession:
             INPUT_QUEUE_SIZE
         )
         self._focus_task: asyncio.Task[None] | None = None
+        # Content width the page needs in auto-fit mode (None: fits the viewer).
+        self._content_width: int | None = None
+        self._fit_lock = asyncio.Lock()
+        self._fit_task: asyncio.Task[None] | None = None
         self._wake = asyncio.Event()
         self._last_status: str | None = None
         self._last_tabs: str | None = None
@@ -512,6 +542,13 @@ class ViewerSession:
                 emulation_for(message)
             except InputError:
                 return
+            previous = self._viewport
+            if (
+                previous is None
+                or previous.get("width") != message.get("width")
+                or not message.get("fit")
+            ):
+                self._content_width = None
             self._viewport = message
             # Opening the page or tapping "continue here" takes over; automatic
             # reconnects and resizes only take a browser nobody is driving.
@@ -522,6 +559,8 @@ class ViewerSession:
                     await self._apply_viewport()
                 except (TimeoutError, ConnectionError):
                     await self._detach()
+                else:
+                    self._schedule_refit(reset=False)
             self._wake.set()
             return
         if kind == "tab":
@@ -669,12 +708,15 @@ class ViewerSession:
         )
         self._target_id = target["id"]
         self._frame_task = asyncio.create_task(self._forward_frames(generation))
+        self._content_width = None
         try:
             await self._page.call("Page.enable")
             await self._apply_viewport()
         except (TimeoutError, ConnectionError):
             await self._detach()
             return
+        self._fit_task = asyncio.create_task(self._watch_fit(generation))
+        self._schedule_refit(reset=False)
         self._last_tabs = None
         await self._status("live")
 
@@ -682,11 +724,55 @@ class ViewerSession:
         page = self._page
         if page is None or self._viewport is None:
             return
-        emulation = emulation_for(self._viewport)
+        auto = bool(self._viewport.get("fit"))
+        emulation = emulation_for(self._viewport, self._content_width if auto else None)
         await page.call("Page.stopScreencast")
         await page.call("Emulation.setDeviceMetricsOverride", emulation["metrics"])
         await page.call("Emulation.setTouchEmulationEnabled", emulation["touch"])
         await page.call("Page.startScreencast", emulation["screencast"])
+        if auto:
+            await self._send_json({"t": "fit", "scale": emulation["fit"]})
+
+    def _schedule_refit(self, reset: bool) -> None:
+        asyncio.create_task(self._refit(reset))
+
+    async def _watch_fit(self, generation: int) -> None:
+        # Single-page apps change width without a load event; poll cheaply.
+        while generation == self._generation:
+            await asyncio.sleep(FIT_POLL_SECS)
+            await self._refit(reset=False)
+
+    async def _refit(self, reset: bool) -> None:
+        """Widen the layout when the page is wider than the viewer.
+
+        ``reset`` (a new document) first returns to the viewer's own width, so
+        a narrow page after a wide one is not left shrunk.
+        """
+        async with self._fit_lock:
+            page = self._page
+            viewport = self._viewport
+            if page is None or viewport is None or not viewport.get("fit"):
+                return
+            try:
+                if reset and self._content_width is not None:
+                    self._content_width = None
+                    await self._apply_viewport()
+                result = await page.call(
+                    "Runtime.evaluate",
+                    {"expression": CONTENT_WIDTH_PROBE, "returnByValue": True},
+                )
+                measured = result.get("result", {}).get("value")
+                if isinstance(measured, bool) or not isinstance(measured, (int, float)):
+                    return
+                viewer_width = round(_number(viewport.get("width"), 240, 2560))
+                current = self._content_width or viewer_width
+                if measured > current + FIT_TOLERANCE_PX:
+                    self._content_width = min(
+                        round(measured), round(viewer_width / MIN_FIT_SCALE)
+                    )
+                    await self._apply_viewport()
+            except (TimeoutError, ConnectionError):
+                log.debug("fit refresh failed", exc_info=True)
 
     async def _detach(self) -> None:
         page, self._page = self._page, None
@@ -695,6 +781,9 @@ class ViewerSession:
         if self._frame_task is not None:
             self._frame_task.cancel()
             self._frame_task = None
+        if self._fit_task is not None:
+            self._fit_task.cancel()
+            self._fit_task = None
         if page is not None:
             try:
                 await page.close()
@@ -713,6 +802,12 @@ class ViewerSession:
                 # producing frames.
                 self._ack_frame(dropped)
             self._frame_ready.set()
+        elif method == "Page.loadEventFired" or (
+            method == "Page.frameNavigated"
+            and not params.get("frame", {}).get("parentId")
+        ):
+            # New document: measure again from the viewer's own width.
+            self._schedule_refit(reset=True)
         elif method in ("Inspector.detached", "Inspector.targetCrashed"):
             self._wake.set()
 

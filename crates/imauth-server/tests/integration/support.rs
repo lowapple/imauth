@@ -141,6 +141,9 @@ impl PageDriver for DeterministicPageDriver {
         Ok(Vec::new())
     }
 
+    async fn run_script(&self, _expression: &str) -> imauth_core::Result<()> {
+        Ok(())
+    }
     async fn content_html(&self) -> imauth_core::Result<String> {
         Ok(String::new())
     }

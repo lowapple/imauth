@@ -26,6 +26,9 @@ impl crate::ports::browser::PageDriver for ImmediateCookiePageDriver {
     async fn screenshot(&self) -> AppResult<Vec<u8>> {
         Ok(vec![])
     }
+    async fn run_script(&self, _expression: &str) -> AppResult<()> {
+        Ok(())
+    }
     async fn content_html(&self) -> AppResult<String> {
         Ok(String::new())
     }
@@ -255,4 +258,119 @@ async fn regression_cookie_persistence_failure_never_reports_connected() {
     let (session, cookies) = final_event.expect("terminal event");
     assert_eq!(session.state, SessionState::Failed);
     assert!(cookies.is_empty());
+}
+
+/// Test double that records login page scripts and returns `cookies`.
+struct ScriptRecordingPageDriver {
+    scripts: Arc<std::sync::Mutex<Vec<String>>>,
+    fail_script: bool,
+    cookies: Vec<Cookie>,
+}
+#[async_trait]
+impl crate::ports::browser::PageDriver for ScriptRecordingPageDriver {
+    async fn navigate(&self, _url: &str, _timeout_secs: u64) -> AppResult<()> {
+        Ok(())
+    }
+    async fn get_cookies(&self) -> AppResult<Vec<Cookie>> {
+        Ok(self.cookies.clone())
+    }
+    async fn screenshot(&self) -> AppResult<Vec<u8>> {
+        Ok(vec![])
+    }
+    async fn run_script(&self, expression: &str) -> AppResult<()> {
+        self.scripts.lock().unwrap().push(expression.to_string());
+        if self.fail_script {
+            return Err(crate::ImauthError::Browser("script blocked".into()));
+        }
+        Ok(())
+    }
+    async fn content_html(&self) -> AppResult<String> {
+        Ok(String::new())
+    }
+    async fn close(&self) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+fn session_cookie(name: &str, domain: &str) -> Cookie {
+    Cookie {
+        name: name.into(),
+        value: "v".into(),
+        domain: domain.into(),
+        path: "/".into(),
+        expires: None,
+        http_only: true,
+        secure: true,
+    }
+}
+
+async fn run_login_recording_scripts(
+    platform: Platform,
+    cookies: Vec<Cookie>,
+    fail_script: bool,
+) -> (Vec<String>, Session) {
+    let mut sessions = MockSessionRepository::new();
+    sessions.expect_create().returning(Ok);
+    let platform_name = platform.as_str().to_string();
+    sessions
+        .expect_get()
+        .returning(move |_| Ok(Some(Session::new("active".into(), platform_name.clone()))));
+    sessions.expect_update().returning(|_| Ok(()));
+    let mut cookie_repo = MockCookieRepository::new();
+    cookie_repo.expect_save_login().returning(|_, _| Ok(()));
+
+    let scripts = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let page = Box::new(ScriptRecordingPageDriver {
+        scripts: scripts.clone(),
+        fail_script,
+        cookies,
+    });
+    let uc = build_login_use_case(sessions, cookie_repo, happy_browser_with_page(page));
+    let (tx, mut rx) = mpsc::channel(8);
+    uc.execute(platform, tx).await;
+    let mut last = None;
+    while let Some(event) = rx.recv().await {
+        if let LoginEvent::Final(session, _) = event {
+            last = Some(session);
+        }
+    }
+    let recorded = scripts.lock().unwrap().clone();
+    (recorded, last.expect("final event"))
+}
+
+#[tokio::test]
+async fn novelpia_login_opens_the_login_dialog_once() {
+    let (scripts, session) = run_login_recording_scripts(
+        Platform::Novelpia,
+        vec![session_cookie("AUTOLOGIN", ".novelpia.com")],
+        false,
+    )
+    .await;
+    assert_eq!(scripts.len(), 1);
+    assert!(scripts[0].contains("member_login_modal_on()"));
+    assert_eq!(session.state, SessionState::Connected);
+}
+
+#[tokio::test]
+async fn failing_login_page_script_does_not_fail_the_login() {
+    let (scripts, session) = run_login_recording_scripts(
+        Platform::Novelpia,
+        vec![session_cookie("AUTOLOGIN", ".novelpia.com")],
+        true,
+    )
+    .await;
+    assert_eq!(scripts.len(), 1);
+    assert_eq!(session.state, SessionState::Connected);
+}
+
+#[tokio::test]
+async fn platforms_without_a_login_page_script_run_none() {
+    let (scripts, session) = run_login_recording_scripts(
+        Platform::Instagram,
+        vec![session_cookie("sessionid", ".instagram.com")],
+        false,
+    )
+    .await;
+    assert!(scripts.is_empty());
+    assert_eq!(session.state, SessionState::Connected);
 }

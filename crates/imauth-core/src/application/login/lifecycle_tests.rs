@@ -104,6 +104,9 @@ impl PageDriver for Page {
     async fn screenshot(&self) -> crate::Result<Vec<u8>> {
         Ok(vec![])
     }
+    async fn run_script(&self, _expression: &str) -> crate::Result<()> {
+        Ok(())
+    }
     async fn content_html(&self) -> crate::Result<String> {
         Ok(String::new())
     }

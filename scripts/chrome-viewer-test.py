@@ -390,3 +390,111 @@ def test_given_hung_cdp_call_when_it_times_out_then_pending_is_cleared(
         return len(page._pending)
 
     assert asyncio.run(scenario()) == 0
+
+
+# ---- auto fit --------------------------------------------------------------
+
+
+def test_given_wide_content_when_emulating_then_layout_widens_and_scale_shrinks() -> (
+    None
+):
+    emulation = viewer.emulation_for(
+        {"width": 375, "height": 560, "dpr": 2, "mobile": True}, content_width=480
+    )
+    assert emulation["metrics"]["width"] == 480
+    assert emulation["fit"] == pytest.approx(375 / 480, abs=0.001)
+    # The frame keeps the viewer's pixel size.
+    assert emulation["screencast"]["maxWidth"] == 750
+
+
+def test_given_content_that_fits_when_emulating_then_nothing_changes() -> None:
+    plain = viewer.emulation_for({"width": 375, "height": 560, "dpr": 2})
+    fitted = viewer.emulation_for(
+        {"width": 375, "height": 560, "dpr": 2}, content_width=375
+    )
+    assert plain == fitted
+    assert plain["fit"] == 1.0
+
+
+def test_given_very_wide_content_when_emulating_then_scale_stops_at_minimum() -> None:
+    emulation = viewer.emulation_for({"width": 375, "height": 560}, content_width=3000)
+    assert emulation["fit"] == viewer.MIN_FIT_SCALE
+    assert emulation["metrics"]["width"] == 750
+
+
+class MeasuringPage(FakePage):
+    def __init__(self, widths: list[int]) -> None:
+        super().__init__()
+        self.widths = widths
+
+    async def call(self, method: str, params: dict | None = None) -> dict:
+        await super().call(method, params)
+        if method == "Runtime.evaluate":
+            return {"result": {"value": self.widths.pop(0)}}
+        return {}
+
+
+def fit_session(widths: list[int], fit: bool = True):
+    session = viewer.ViewerSession(
+        FakeClient(), ("127.0.0.1", 9222), viewer.ViewerRegistry()
+    )
+    page = MeasuringPage(widths)
+    session._page = page
+    session._viewport = {
+        "t": "viewport",
+        "width": 375,
+        "height": 560,
+        "dpr": 2,
+        "fit": fit,
+    }
+    return session, page
+
+
+def metrics_widths(page: FakePage) -> list[int]:
+    return [
+        p["width"] for m, p in page.calls if m == "Emulation.setDeviceMetricsOverride"
+    ]
+
+
+def test_given_wide_page_when_refit_then_layout_uses_content_width() -> None:
+    async def scenario():
+        session, page = fit_session([480])
+        await session._refit(reset=False)
+        return session._content_width, metrics_widths(page), session._client.sent
+
+    content, widths, sent = asyncio.run(scenario())
+    assert content == 480
+    assert widths == [480]
+    assert json.loads(sent[-1]) == {"t": "fit", "scale": round(375 / 480, 3)}
+
+
+def test_given_new_narrow_document_when_refit_with_reset_then_viewer_width_returns() -> (
+    None
+):
+    async def scenario():
+        session, page = fit_session([375])
+        session._content_width = 480
+        await session._refit(reset=True)
+        return session._content_width, metrics_widths(page)
+
+    content, widths = asyncio.run(scenario())
+    assert content is None
+    assert widths == [375]
+
+
+def test_given_page_that_fits_when_refit_then_no_emulation_change() -> None:
+    async def scenario():
+        session, page = fit_session([377])
+        await session._refit(reset=False)
+        return session._content_width, metrics_widths(page)
+
+    assert asyncio.run(scenario()) == (None, [])
+
+
+def test_given_manual_zoom_when_refit_then_page_is_not_measured() -> None:
+    async def scenario():
+        session, page = fit_session([900], fit=False)
+        await session._refit(reset=False)
+        return page.calls
+
+    assert asyncio.run(scenario()) == []

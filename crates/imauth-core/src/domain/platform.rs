@@ -50,6 +50,20 @@ impl Platform {
         }
     }
 
+    /// Script run once after the login page loads, for sites whose login form
+    /// is not shown by the page URL alone. Failures are ignored: the user can
+    /// still open the form by hand.
+    pub fn login_page_script(&self) -> Option<&'static str> {
+        match self {
+            // novelpia.com/login/ renders the home page; the form is the
+            // #member_login_modal dialog opened by member_login_modal_on().
+            Platform::Novelpia => Some(
+                "(() => { if (typeof member_login_modal_on === 'function') { member_login_modal_on(); return true; } return false; })()",
+            ),
+            Platform::Instagram | Platform::Threads | Platform::Naver | Platform::Munpia => None,
+        }
+    }
+
     pub fn cookie_domains(&self) -> &'static [&'static str] {
         match self {
             Platform::Instagram | Platform::Threads => {
@@ -283,6 +297,18 @@ mod tests {
             "https://novelpia.com/login/"
         );
         assert_eq!(Platform::Novelpia.cookie_domains(), &[".novelpia.com"]);
+    }
+
+    #[test]
+    fn only_novelpia_opens_its_login_form_by_script() {
+        let script = Platform::Novelpia
+            .login_page_script()
+            .expect("novelpia script");
+        assert!(script.contains("member_login_modal_on()"));
+        assert!(script.contains("typeof member_login_modal_on === 'function'"));
+        for platform in Platform::ALL.iter().filter(|p| **p != Platform::Novelpia) {
+            assert_eq!(platform.login_page_script(), None, "{platform:?}");
+        }
     }
 
     #[test]
