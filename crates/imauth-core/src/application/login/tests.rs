@@ -304,6 +304,15 @@ fn session_cookie(name: &str, domain: &str) -> Cookie {
     }
 }
 
+/// Novelpia counts as logged in only with LOGINKEY, USERKEY and AUTOLOGIN.
+fn novelpia_login_cookies() -> Vec<Cookie> {
+    vec![
+        session_cookie("LOGINKEY", ".novelpia.com"),
+        session_cookie("USERKEY", ".novelpia.com"),
+        session_cookie("AUTOLOGIN", ".novelpia.com"),
+    ]
+}
+
 async fn run_login_recording_scripts(
     platform: Platform,
     cookies: Vec<Cookie>,
@@ -340,12 +349,8 @@ async fn run_login_recording_scripts(
 
 #[tokio::test]
 async fn novelpia_login_opens_the_login_dialog_once() {
-    let (scripts, session) = run_login_recording_scripts(
-        Platform::Novelpia,
-        vec![session_cookie("AUTOLOGIN", ".novelpia.com")],
-        false,
-    )
-    .await;
+    let (scripts, session) =
+        run_login_recording_scripts(Platform::Novelpia, novelpia_login_cookies(), false).await;
     assert_eq!(scripts.len(), 1);
     assert!(scripts[0].contains("member_login_modal_on()"));
     assert_eq!(session.state, SessionState::Connected);
@@ -353,12 +358,8 @@ async fn novelpia_login_opens_the_login_dialog_once() {
 
 #[tokio::test]
 async fn failing_login_page_script_does_not_fail_the_login() {
-    let (scripts, session) = run_login_recording_scripts(
-        Platform::Novelpia,
-        vec![session_cookie("AUTOLOGIN", ".novelpia.com")],
-        true,
-    )
-    .await;
+    let (scripts, session) =
+        run_login_recording_scripts(Platform::Novelpia, novelpia_login_cookies(), true).await;
     assert_eq!(scripts.len(), 1);
     assert_eq!(session.state, SessionState::Connected);
 }
