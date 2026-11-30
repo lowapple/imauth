@@ -4,7 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-11-30
+
 ### Changed
+- Version 0.9.0. README install links and the TypeScript package repository now point to `github.com/lowapple/imauth` (the old `imyounjs/imauth` links returned 404), and the TypeScript lockfile version matches the package.
 - **Breaking (chrome image):** the Kasm desktop is replaced by a CDP screencast viewer. The chrome image is now `debian:bookworm-slim` with Chromium on a bare Xvfb display (about 430 MB instead of 1.13 GB, no xfce or KasmVNC). The viewer URL is unchanged, but the page now adapts to the device: phones get an emulated mobile screen with touch input, desktops get a desktop-sized page, and text goes through a real input field so Korean IME, paste, and one-time-code autofill work.
 - **Breaking (deploy):** the Chromium profile moved from `/home/kasm-user/.config/chromium` to `/home/imauth/.config/chromium` (same UID 1000). Update the chrome volume target. `VNC_RESOLUTION`, `VNC_PW`, and the other Kasm variables are gone; `BROWSER_WINDOW_SIZE` sets the idle window size. Chromium moves from 139 to the current Debian build, so back up the profile before upgrading if a rollback to the Kasm image may be needed.
 - The viewer proxy no longer adds the Kasm-only `?enable_webp=0` redirect, and its CSP drops `'unsafe-eval'`, `'unsafe-inline'` styles, and blob workers.
