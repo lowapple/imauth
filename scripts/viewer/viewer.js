@@ -64,21 +64,32 @@
 
   // ---- viewport -------------------------------------------------------------
 
-  // Zoom below 100% gives the remote page a wider viewport and shrinks it to
-  // fit, so pages wider than the phone are not cut off.
+  // "auto" (default): the server measures each page and, when it is wider
+  // than the viewer, lays it out at its own width and shrinks it to fit, so
+  // nothing is cut off or slides sideways. −/+ pick a fixed zoom instead;
+  // tapping the zoom label returns to auto.
   const ZOOM_LEVELS = [0.5, 0.67, 0.8, 1, 1.25];
   const zoomLabel = document.getElementById("zoom-level");
-  let zoom = 1;
+  let zoom = "auto";
+  let fitScale = 1;
   try {
-    const saved = Number(localStorage.getItem("imauth-viewer-zoom"));
-    if (ZOOM_LEVELS.includes(saved)) zoom = saved;
+    const saved = localStorage.getItem("imauth-viewer-zoom");
+    if (saved !== null && ZOOM_LEVELS.includes(Number(saved))) zoom = Number(saved);
   } catch (_) {
-    // Storage can be unavailable (private mode); 100% is fine.
+    // Storage can be unavailable (private mode); auto is fine.
   }
   let stageSize = null;
   // Only a page the user just opened, or the "continue here" tap, takes the
   // browser over from another viewer; reconnects and resizes do not.
   let claimNext = true;
+
+  function renderZoom() {
+    if (zoom === "auto") {
+      zoomLabel.textContent = fitScale < 0.995 ? `자동 ${Math.round(fitScale * 100)}%` : "자동";
+    } else {
+      zoomLabel.textContent = Math.round(zoom * 100) + "%";
+    }
+  }
 
   function measureViewport(force) {
     const stageWidth = Math.round(stage.clientWidth);
@@ -89,34 +100,44 @@
     if (!force && coarse && stageSize && stageSize.width === stageWidth && stageHeight < stageSize.height) return;
     if (!force && stageSize && stageSize.width === stageWidth && stageSize.height === stageHeight) return;
     stageSize = { width: stageWidth, height: stageHeight };
+    const manual = zoom === "auto" ? 1 : zoom;
     viewport = {
       t: "viewport",
-      width: Math.round(stageWidth / zoom),
-      height: Math.round(stageHeight / zoom),
-      dpr: Math.min(Math.max((window.devicePixelRatio || 1) * zoom, 1), 2),
+      width: Math.round(stageWidth / manual),
+      height: Math.round(stageHeight / manual),
+      dpr: Math.min(Math.max((window.devicePixelRatio || 1) * manual, 1), 2),
       mobile: coarse,
       touch: coarse || navigator.maxTouchPoints > 0,
+      fit: zoom === "auto",
       claim: claimNext,
     };
     canvas.style.width = stageWidth + "px";
     canvas.style.height = stageHeight + "px";
-    zoomLabel.textContent = Math.round(zoom * 100) + "%";
+    renderZoom();
     if (send(viewport)) claimNext = false;
   }
 
-  function changeZoom(step) {
-    const index = ZOOM_LEVELS.indexOf(zoom) + step;
-    if (index < 0 || index >= ZOOM_LEVELS.length) return;
-    zoom = ZOOM_LEVELS[index];
+  function setZoom(next) {
+    zoom = next;
+    if (zoom === "auto") fitScale = 1;
     try {
-      localStorage.setItem("imauth-viewer-zoom", String(zoom));
+      if (zoom === "auto") localStorage.removeItem("imauth-viewer-zoom");
+      else localStorage.setItem("imauth-viewer-zoom", String(zoom));
     } catch (_) {
       // Not remembered; still applied for this page.
     }
     measureViewport(true);
   }
+
+  function changeZoom(step) {
+    // From auto, step from the scale auto is currently showing.
+    const current = zoom === "auto" ? fitScale : zoom;
+    const candidates = step < 0 ? ZOOM_LEVELS.filter((level) => level < current - 0.01).reverse() : ZOOM_LEVELS.filter((level) => level > current + 0.01);
+    if (candidates.length) setZoom(candidates[0]);
+  }
   document.getElementById("zoom-out").addEventListener("click", () => changeZoom(-1));
   document.getElementById("zoom-in").addEventListener("click", () => changeZoom(1));
+  zoomLabel.addEventListener("click", () => setZoom("auto"));
 
   let resizeTimer = 0;
   function scheduleMeasure() {
@@ -221,6 +242,10 @@
       if (message.t === "status") setStatus(message.state);
       else if (message.t === "tabs") renderTabs(message.items || [], message.active);
       else if (message.t === "focus") applyFocus(message);
+      else if (message.t === "fit") {
+        fitScale = typeof message.scale === "number" ? message.scale : 1;
+        renderZoom();
+      }
     };
     ws.onclose = () => {
       setStatus("reconnecting");

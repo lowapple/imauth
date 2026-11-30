@@ -10,6 +10,7 @@ use tokio::sync::watch;
 
 const COOKIE_READ_TIMEOUT: Duration = Duration::from_secs(10);
 const PAGE_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
+const SCRIPT_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub struct ChromiumOxidePageDriver {
     page: tokio::sync::Mutex<Option<Page>>,
@@ -120,6 +121,24 @@ impl PageDriver for ChromiumOxidePageDriver {
                 .map_err(|e| ImauthError::Browser(format!("Screenshot failed: {e}")))
         })
         .await
+    }
+
+    async fn run_script(&self, expression: &str) -> Result<()> {
+        tokio::time::timeout(
+            SCRIPT_TIMEOUT,
+            run_while_connected(self.disconnected.clone(), async {
+                let guard = self.page.lock().await;
+                let page = guard.as_ref().ok_or_else(|| {
+                    ImauthError::Browser("run_script: page already closed".into())
+                })?;
+                page.evaluate(expression)
+                    .await
+                    .map_err(|e| ImauthError::Browser(format!("run_script failed: {e}")))?;
+                Ok(())
+            }),
+        )
+        .await
+        .map_err(|_| ImauthError::Browser("run_script timed out".into()))?
     }
 
     async fn content_html(&self) -> Result<String> {

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-11-30
+
+### Changed
+- Viewer zoom defaults to auto fit: pages wider than the screen (Munpia 480 px, Instagram 463 px on a 375 px phone) are laid out at their content width and shrunk to fit, so they are no longer cut off and no longer slide sideways when a field takes focus. −/+ still set a fixed zoom; tapping the label returns to auto.
+- Novelpia logins open the login dialog right after the page loads. `novelpia.com/login/` renders the home page and the email form is the `#member_login_modal` dialog, so imauth calls the page's `member_login_modal_on()` once (best effort; a failure only logs a warning). `PageDriver` gains `run_script`.
+
 ## [0.9.0] - 2026-11-30
 
 ### Changed

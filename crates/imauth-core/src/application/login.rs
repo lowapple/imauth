@@ -154,6 +154,17 @@ impl LoginUseCase {
         preparation
             .run(page.navigate(platform.login_url(), self.page_timeout.as_secs()))
             .await?;
+        if let Some(script) = platform.login_page_script() {
+            // Best effort: a missing dialog only costs the user a tap, so only
+            // cancellation and the preparation deadline stop the login here.
+            match preparation.run(page.run_script(script)).await {
+                Ok(()) => {}
+                Err(LoginFailure::Operation(error)) => {
+                    tracing::warn!(platform = platform.as_str(), %error, "login page script failed");
+                }
+                Err(failure) => return Err(failure),
+            }
+        }
         session.transition(
             SessionState::WaitingForUser,
             Some("Waiting for user to log in via browser".into()),
