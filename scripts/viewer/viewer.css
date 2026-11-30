@@ -51,7 +51,8 @@ button, select, input {
 }
 button { min-width: 40px; padding: 0 10px; touch-action: manipulation; }
 #tabs { max-width: 45vw; padding: 0 6px; }
-#status { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
+#status { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#zoom-level { min-width: 3.2em; text-align: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 #sink { flex: 1; min-width: 0; padding: 0 10px; font-size: 16px; }
 #sink:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }

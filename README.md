@@ -97,6 +97,9 @@ screencast API and forwards input back to it:
   Korean IME composition, paste, and one-time-code autofill work. Committed text
   is sent with `Input.insertText`; the field switches to a password field when
   the focused page field is a password.
+- The −/+ buttons zoom between 50% and 125%. Below 100% the remote page gets
+  a wider viewport and is shrunk to fit, so pages wider than a phone are not
+  cut off. The choice is remembered per browser.
 - Frames are JPEG and acknowledged by the viewer, so a slow connection lowers
   the frame rate instead of building a backlog.
 - New tabs and popups are shown automatically; a tab menu appears when more

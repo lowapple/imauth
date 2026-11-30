@@ -49,31 +49,60 @@
 
   // ---- viewport -------------------------------------------------------------
 
-  function measureViewport() {
-    const width = Math.round(stage.clientWidth);
-    const height = Math.round(stage.clientHeight);
-    if (width < 50 || height < 50) return;
+  // Zoom below 100% gives the remote page a wider viewport and shrinks it to
+  // fit, so pages wider than the phone are not cut off.
+  const ZOOM_LEVELS = [0.5, 0.67, 0.8, 1, 1.25];
+  const zoomLabel = document.getElementById("zoom-level");
+  let zoom = 1;
+  try {
+    const saved = Number(localStorage.getItem("imauth-viewer-zoom"));
+    if (ZOOM_LEVELS.includes(saved)) zoom = saved;
+  } catch (_) {
+    // Storage can be unavailable (private mode); 100% is fine.
+  }
+  let stageSize = null;
+
+  function measureViewport(force) {
+    const stageWidth = Math.round(stage.clientWidth);
+    const stageHeight = Math.round(stage.clientHeight);
+    if (stageWidth < 50 || stageHeight < 50) return;
     // On phones the keyboard shrinks the page; keep the remote size unless the
     // width changes (rotation), so the login page does not reflow while typing.
-    if (coarse && viewport && viewport.width === width && height < viewport.height) return;
-    if (viewport && viewport.width === width && viewport.height === height) return;
+    if (!force && coarse && stageSize && stageSize.width === stageWidth && stageHeight < stageSize.height) return;
+    if (!force && stageSize && stageSize.width === stageWidth && stageSize.height === stageHeight) return;
+    stageSize = { width: stageWidth, height: stageHeight };
     viewport = {
       t: "viewport",
-      width,
-      height,
-      dpr: Math.min(window.devicePixelRatio || 1, 2),
+      width: Math.round(stageWidth / zoom),
+      height: Math.round(stageHeight / zoom),
+      dpr: Math.min(Math.max((window.devicePixelRatio || 1) * zoom, 1), 2),
       mobile: coarse,
       touch: coarse || navigator.maxTouchPoints > 0,
     };
-    canvas.style.width = width + "px";
-    canvas.style.height = height + "px";
+    canvas.style.width = stageWidth + "px";
+    canvas.style.height = stageHeight + "px";
+    zoomLabel.textContent = Math.round(zoom * 100) + "%";
     send(viewport);
   }
+
+  function changeZoom(step) {
+    const index = ZOOM_LEVELS.indexOf(zoom) + step;
+    if (index < 0 || index >= ZOOM_LEVELS.length) return;
+    zoom = ZOOM_LEVELS[index];
+    try {
+      localStorage.setItem("imauth-viewer-zoom", String(zoom));
+    } catch (_) {
+      // Not remembered; still applied for this page.
+    }
+    measureViewport(true);
+  }
+  document.getElementById("zoom-out").addEventListener("click", () => changeZoom(-1));
+  document.getElementById("zoom-in").addEventListener("click", () => changeZoom(1));
 
   let resizeTimer = 0;
   function scheduleMeasure() {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(measureViewport, 150);
+    resizeTimer = setTimeout(() => measureViewport(false), 150);
   }
   window.addEventListener("resize", scheduleMeasure);
 
@@ -152,7 +181,7 @@
     ws.onopen = () => {
       retryDelay = 500;
       viewport = null;
-      measureViewport();
+      measureViewport(true);
     };
     ws.onmessage = (event) => {
       if (typeof event.data !== "string") {
