@@ -176,7 +176,13 @@
     };
   }
 
+  let activeTab = null;
   function renderTabs(items, active) {
+    if (active !== activeTab) {
+      // A popup or closed tab moved the view; old input belongs to the old page.
+      if (activeTab !== null) resetSink();
+      activeTab = active;
+    }
     tabsEl.hidden = items.length < 2;
     tabsEl.replaceChildren(
       ...items.map((item) => {
@@ -188,7 +194,10 @@
       }),
     );
   }
-  tabsEl.addEventListener("change", () => send({ t: "tab", id: tabsEl.value }));
+  tabsEl.addEventListener("change", () => {
+    resetSink();
+    send({ t: "tab", id: tabsEl.value });
+  });
 
   // ---- pointer and touch ----------------------------------------------------
 
@@ -352,6 +361,7 @@
   function applyFocus(info) {
     lastFocus = info;
     if (info.editable === false) {
+      resetSink();
       if (coarse) sink.blur();
       revealFocused();
       return;
@@ -370,8 +380,13 @@
     canvas.style.transform = "";
   });
 
-  document.getElementById("back").addEventListener("click", () => send({ t: "nav", action: "back" }));
-  document.getElementById("reload").addEventListener("click", () => send({ t: "nav", action: "reload" }));
+  // Navigation leaves the field the input bar was typing into.
+  for (const [id, action] of [["back", "back"], ["reload", "reload"]]) {
+    document.getElementById(id).addEventListener("click", () => {
+      resetSink();
+      send({ t: "nav", action });
+    });
+  }
 
   setStatus("connecting");
   connect();
