@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-11-30
+
+### Fixed
+- iPhone: tapping a remote text field now raises the keyboard. iOS Chrome ignored `focus()` called from a canvas tap, so the keyboard appeared only after a second tap on the input bar and the screen jumped up. The viewer lays transparent real inputs over the page's text fields (positions sent by the server every 0.7 s, only visible and topmost fields), so the tap lands on a real input; focus then moves to the input bar.
+- Choosing another tab in the tab menu froze the picture on the old tab: Chromium does not paint background tabs. The viewer now brings the shown tab to the front.
+- The top bar no longer overflows when the tab menu is shown (the status text hides, buttons narrow on phones), so −, the zoom label, and + stay on screen.
+
 ## [0.9.1] - 2026-11-30
 
 ### Changed

@@ -498,3 +498,48 @@ def test_given_manual_zoom_when_refit_then_page_is_not_measured() -> None:
         return page.calls
 
     assert asyncio.run(scenario()) == []
+
+
+# ---- field hotspots ----------------------------------------------------------
+
+
+class FieldsPage(FakePage):
+    def __init__(self, values: list) -> None:
+        super().__init__()
+        self.values = values
+
+    async def call(self, method: str, params: dict | None = None) -> dict:
+        await super().call(method, params)
+        return {"result": {"value": self.values.pop(0)}}
+
+
+def test_given_field_rects_when_probed_then_sent_once_until_they_change() -> None:
+    async def scenario():
+        session = viewer.ViewerSession(
+            FakeClient(), ("127.0.0.1", 9222), viewer.ViewerRegistry()
+        )
+        session._page = FieldsPage(
+            [[[24, 230, 327, 40]], [[24, 230, 327, 40]], [[24, 300, 327, 40]]]
+        )
+        session._generation = 2
+        for _ in range(3):
+            await session._send_fields(2)
+        return [json.loads(m) for m in session._client.sent]
+
+    assert asyncio.run(scenario()) == [
+        {"t": "fields", "g": 2, "rects": [[24, 230, 327, 40]]},
+        {"t": "fields", "g": 2, "rects": [[24, 300, 327, 40]]},
+    ]
+
+
+def test_given_malformed_field_rects_when_probed_then_bad_entries_are_dropped() -> None:
+    async def scenario():
+        session = viewer.ViewerSession(
+            FakeClient(), ("127.0.0.1", 9222), viewer.ViewerRegistry()
+        )
+        session._page = FieldsPage([[[1, 2, 3, 4], [1, 2], "x", [True, 1, 1, 1]]])
+        session._generation = 1
+        await session._send_fields(1)
+        return json.loads(session._client.sent[0])["rects"]
+
+    assert asyncio.run(scenario()) == [[1, 2, 3, 4]]

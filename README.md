@@ -93,6 +93,10 @@ screencast API and forwards input back to it:
   emulates that screen, so a phone gets the mobile login page with touch input
   and a desktop gets a desktop-sized page with mouse and wheel input. On phones
   the emulated height stays fixed while the keyboard is open.
+- On phones, transparent real inputs are laid over the remote page's text
+  fields (positions refreshed every 0.7 s). Tapping a field is therefore a
+  native tap on an input, which is what makes iOS raise the keyboard; focus
+  then moves to the input bar. Taps elsewhere do not open the keyboard.
 - Text goes through a real input field at the bottom, so the device keyboard,
   Korean IME composition, paste, and one-time-code autofill work. Committed text
   is sent with `Input.insertText`; the field switches to a password field when
@@ -106,7 +110,8 @@ screencast API and forwards input back to it:
 - Frames are JPEG and acknowledged by the viewer, so a slow connection lowers
   the frame rate instead of building a backlog.
 - New tabs and popups are shown automatically; a tab menu appears when more
-  than one login page is open.
+  than one login page is open. The shown tab is brought to the front, because
+  Chromium does not paint background tabs.
 - Closing the viewer removes the emulation; the user agent is never changed.
 - Only one viewer drives the browser. Opening the viewer elsewhere takes over
   and the older one offers "continue here"; automatic reconnects never take
@@ -159,9 +164,9 @@ When published, container images use the version from `VERSION` without a leadin
 
 ```bash
 # Pull a specific release (or :latest)
-docker pull ghcr.io/lowapple/imauth:0.9.1
-docker pull ghcr.io/lowapple/imauth-chrome:0.9.1
-docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.9.1
+docker pull ghcr.io/lowapple/imauth:0.9.2
+docker pull ghcr.io/lowapple/imauth-chrome:0.9.2
+docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.9.2
 ```
 
 Local image builds use the Makefile:
@@ -184,7 +189,7 @@ Release, so install it directly without cloning or running `protoc`:
 
 ```bash
 # Replace the tag/version with the one from the Releases page
-pip install https://github.com/lowapple/imauth/releases/download/v0.9.1/imauth-0.9.1-py3-none-any.whl
+pip install https://github.com/lowapple/imauth/releases/download/v0.9.2/imauth-0.9.2-py3-none-any.whl
 ```
 
 ```python
@@ -207,7 +212,7 @@ shell without installing anything permanently:
 
 ```bash
 # Point uvx at the release wheel; everything after `imauth` is the CLI
-WHL=https://github.com/lowapple/imauth/releases/download/v0.9.1/imauth-0.9.1-py3-none-any.whl
+WHL=https://github.com/lowapple/imauth/releases/download/v0.9.2/imauth-0.9.2-py3-none-any.whl
 
 export IMAUTH_URL=localhost:6100
 export IMAUTH_API_KEY=<key>

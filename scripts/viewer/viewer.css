@@ -49,17 +49,50 @@ button, select, input {
   border-radius: 8px;
   min-height: 36px;
 }
-button { min-width: 40px; padding: 0 10px; touch-action: manipulation; }
-#tabs { max-width: 45vw; padding: 0 6px; }
-#status { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-#zoom-level { min-width: 4.6em; padding: 0 6px; text-align: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+button { min-width: 40px; padding: 0 10px; touch-action: manipulation; flex: none; }
+#bar { min-width: 0; }
+#tabs { flex: 1 1 auto; min-width: 0; max-width: 50%; padding: 0 6px; text-overflow: ellipsis; }
+#status { flex: 1 1 auto; margin-left: auto; text-align: right; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* With the tab menu shown there is no room for the status text. */
+#tabs:not([hidden]) ~ #status { display: none; }
+#tabs:not([hidden]) { margin-right: auto; }
+#zoom-level { min-width: 4.2em; padding: 0 4px; text-align: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+@media (max-width: 400px) {
+  #bar button { min-width: 36px; padding: 0 8px; }
+  #bar { gap: 4px; }
+}
 #sink { flex: 1; min-width: 0; padding: 0 10px; font-size: 16px; }
 #sink:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
-#screen {
+#layer {
   position: absolute;
   left: 0;
   top: 0;
+  transition: transform 120ms ease-out;
+}
+#hotspots { position: absolute; inset: 0; pointer-events: none; }
+/* Transparent real inputs over the remote page's text fields: tapping one is a
+   native tap on an input, which is what makes iOS raise the keyboard. */
+#hotspots input {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  border-radius: 0;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+#screen {
+  display: block;
   width: 100%;
   height: 100%;
   touch-action: none;
@@ -67,7 +100,6 @@ button { min-width: 40px; padding: 0 10px; touch-action: manipulation; }
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   outline: none;
-  transition: transform 120ms ease-out;
 }
 #overlay {
   position: absolute;
