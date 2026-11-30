@@ -56,7 +56,7 @@ server {
   access_log off;
 
   add_header Referrer-Policy "no-referrer" always;
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; font-src 'self' data:; worker-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; worker-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "DENY" always;
   add_header Cache-Control "no-store" always;
@@ -67,7 +67,10 @@ server {
   tcp_nodelay on;
   proxy_buffering off;
   proxy_request_buffering off;
-  proxy_set_header Host \$host;
+  # Host keeps the port so the viewer can compare it with the WebSocket
+  # Origin; a client-supplied X-Forwarded-Host is never passed on.
+  proxy_set_header Host \$http_host;
+  proxy_set_header X-Forwarded-Host "";
   proxy_set_header X-Real-IP \$remote_addr;
   proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto \$scheme;

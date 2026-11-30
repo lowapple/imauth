@@ -9,6 +9,8 @@ All notable changes to this project will be documented in this file.
 - **Breaking (deploy):** the Chromium profile moved from `/home/kasm-user/.config/chromium` to `/home/imauth/.config/chromium` (same UID 1000). Update the chrome volume target. `VNC_RESOLUTION`, `VNC_PW`, and the other Kasm variables are gone; `BROWSER_WINDOW_SIZE` sets the idle window size. Chromium moves from 139 to the current Debian build, so back up the profile before upgrading if a rollback to the Kasm image may be needed.
 - The viewer proxy no longer adds the Kasm-only `?enable_webp=0` redirect, and its CSP drops `'unsafe-eval'`, `'unsafe-inline'` styles, and blob workers.
 - `docker-compose.dev.yml` builds the chrome image instead of embedding a copy of the Kasm startup and CDP relay.
+- The viewer checks the full WebSocket origin (scheme, host, port) against `VIEWER_ALLOWED_ORIGINS`; the proxy forwards `Host` with its port and drops client `X-Forwarded-Host`, and its CSP limits `connect-src` to `'self'`.
+- The viewer applies input in order through a bounded queue, drops input aimed at a page no longer on screen, streams one frame at a time with explicit acknowledgements, follows popups that start as `about:blank`, lets only one viewer drive the browser, sends spec-compliant single-finger touch events, splits long deletes and pastes, and keeps copy/paste local. A viewer that fails to start or stops makes `/healthz` return 503 and restarts the container.
 - Container images now publish to `ghcr.io/lowapple` (replacing `docker.lowapple.io`). Update pull sources and image references accordingly.
 
 

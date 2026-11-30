@@ -41,7 +41,7 @@ ENV LANG=ko_KR.UTF-8 \
 
 EXPOSE 9223 6901
 
-HEALTHCHECK --interval=3s --timeout=5s --retries=10 \
+HEALTHCHECK --interval=3s --timeout=5s --retries=10 --start-period=60s \
   CMD curl -f "http://$(hostname -i | awk '{print $1}'):9223/healthz" || exit 1
 
 ENTRYPOINT ["/chrome-entrypoint.sh"]

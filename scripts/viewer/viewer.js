@@ -17,6 +17,7 @@
     "no-browser": "진행 중인 로그인이 없습니다. 앱에서 로그인을 시작하면 이 화면에 로그인 창이 나옵니다.",
     "no-login": "열린 로그인 창이 없습니다. 로그인이 끝났으면 앱으로 돌아가세요.",
     reconnecting: "연결이 끊겨 다시 연결하는 중",
+    taken: "다른 화면에서 이 로그인 창을 열었습니다. 여기서 계속하려면 누르세요.",
   };
 
   let ws = null;
@@ -30,15 +31,29 @@
   let composing = false;
   let shift = 0;
   let lastFocus = null;
+  // Generation of the page whose frame is on screen. Input carries it, and
+  // the server drops input aimed at a page that is no longer shown.
+  let shownGeneration = 0;
+
+  function connected() {
+    return ws !== null && ws.readyState === WebSocket.OPEN;
+  }
 
   function send(message) {
-    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message));
+    if (!connected()) return false;
+    ws.send(JSON.stringify(message));
+    return true;
+  }
+
+  function sendInput(message) {
+    return send({ ...message, g: shownGeneration });
   }
 
   function setStatus(state) {
     const text = STATUS_TEXT[state] || state;
     const transient = state === "live" || state === "connecting" || state === "reconnecting";
     statusEl.textContent = transient ? text : "대기";
+    overlay.dataset.state = state;
     if (state === "live") {
       overlay.hidden = true;
     } else {
@@ -61,6 +76,9 @@
     // Storage can be unavailable (private mode); 100% is fine.
   }
   let stageSize = null;
+  // Only a page the user just opened, or the "continue here" tap, takes the
+  // browser over from another viewer; reconnects and resizes do not.
+  let claimNext = true;
 
   function measureViewport(force) {
     const stageWidth = Math.round(stage.clientWidth);
@@ -78,11 +96,12 @@
       dpr: Math.min(Math.max((window.devicePixelRatio || 1) * zoom, 1), 2),
       mobile: coarse,
       touch: coarse || navigator.maxTouchPoints > 0,
+      claim: claimNext,
     };
     canvas.style.width = stageWidth + "px";
     canvas.style.height = stageHeight + "px";
     zoomLabel.textContent = Math.round(zoom * 100) + "%";
-    send(viewport);
+    if (send(viewport)) claimNext = false;
   }
 
   function changeZoom(step) {
@@ -149,6 +168,10 @@
     bitmap.close();
     frameW = header.w || viewport?.width || bitmap.width;
     frameH = header.h || viewport?.height || bitmap.height;
+    if (header.g !== shownGeneration) {
+      shownGeneration = header.g;
+      resetSink();
+    }
   }
 
   async function onFrame(buffer) {
@@ -168,7 +191,6 @@
       // A broken frame is skipped; the next one repaints everything.
     } finally {
       drawing = false;
-      send({ t: "ack" });
     }
   }
 
@@ -181,6 +203,8 @@
     ws.onopen = () => {
       retryDelay = 500;
       viewport = null;
+      shownGeneration = 0;
+      resetSink();
       measureViewport(true);
     };
     ws.onmessage = (event) => {
@@ -204,6 +228,13 @@
       retryDelay = Math.min(retryDelay * 2, 5000);
     };
   }
+
+  overlay.addEventListener("click", () => {
+    if (overlay.dataset.state === "taken") {
+      claimNext = true;
+      measureViewport(true);
+    }
+  });
 
   let activeTab = null;
   function renderTabs(items, active) {
@@ -245,12 +276,26 @@
   }
 
   const BUTTONS = ["left", "middle", "right"];
-  const touches = new Map();
+  // One finger at a time: extra fingers are ignored (zoom has its own
+  // buttons), which keeps the CDP touch sequence valid.
+  let touchId = null;
   let lastClick = { time: 0, x: 0, y: 0, count: 0 };
   let moveQueued = null;
 
-  function touchPoints() {
-    return [...touches.entries()].map(([id, p]) => ({ id, x: p.x, y: p.y }));
+  function queueMove(message) {
+    const pending = moveQueued === null;
+    moveQueued = message;
+    if (pending) {
+      requestAnimationFrame(() => {
+        if (moveQueued) sendInput(moveQueued);
+        moveQueued = null;
+      });
+    }
+  }
+
+  function flushMove() {
+    if (moveQueued) sendInput(moveQueued);
+    moveQueued = null;
   }
 
   function resetSink() {
@@ -260,6 +305,7 @@
 
   canvas.addEventListener("pointerdown", (event) => {
     event.preventDefault();
+    if (event.pointerType !== "mouse" && touchId !== null) return;
     canvas.setPointerCapture(event.pointerId);
     const point = toRemote(event);
     // Commit any half-composed Korean syllable before focus moves.
@@ -270,37 +316,33 @@
       const now = performance.now();
       const near = Math.abs(point.x - lastClick.x) < 5 && Math.abs(point.y - lastClick.y) < 5;
       lastClick = { time: now, x: point.x, y: point.y, count: now - lastClick.time < 400 && near ? lastClick.count + 1 : 1 };
-      send({ t: "mouse", type: "mousePressed", ...point, button: BUTTONS[event.button] || "left", buttons: event.buttons, clickCount: Math.min(lastClick.count, 3), modifiers: modifiers(event) });
+      sendInput({ t: "mouse", type: "mousePressed", ...point, button: BUTTONS[event.button] || "left", buttons: event.buttons, clickCount: Math.min(lastClick.count, 3), modifiers: modifiers(event) });
     } else {
-      touches.set(event.pointerId, point);
-      send({ t: "touch", type: "touchStart", points: touchPoints() });
+      touchId = event.pointerId;
+      sendInput({ t: "touch", type: "touchStart", points: [{ id: 0, ...point }] });
     }
   });
 
   canvas.addEventListener("pointermove", (event) => {
     const point = toRemote(event);
     if (event.pointerType === "mouse") {
-      const pending = moveQueued === null;
-      moveQueued = { t: "mouse", type: "mouseMoved", ...point, button: "none", buttons: event.buttons, modifiers: modifiers(event) };
-      if (pending) {
-        requestAnimationFrame(() => {
-          send(moveQueued);
-          moveQueued = null;
-        });
-      }
-    } else if (touches.has(event.pointerId)) {
-      touches.set(event.pointerId, point);
-      send({ t: "touch", type: "touchMove", points: touchPoints() });
+      queueMove({ t: "mouse", type: "mouseMoved", ...point, button: "none", buttons: event.buttons, modifiers: modifiers(event) });
+    } else if (event.pointerId === touchId) {
+      queueMove({ t: "touch", type: "touchMove", points: [{ id: 0, ...point }] });
     }
   });
 
   function endPointer(event, cancelled) {
     const point = toRemote(event);
     if (event.pointerType === "mouse") {
-      send({ t: "mouse", type: "mouseReleased", ...point, button: BUTTONS[event.button] || "left", buttons: event.buttons, clickCount: Math.min(lastClick.count, 3), modifiers: modifiers(event) });
-    } else if (touches.has(event.pointerId)) {
-      touches.delete(event.pointerId);
-      send({ t: "touch", type: cancelled ? "touchCancel" : "touchEnd", points: touchPoints() });
+      flushMove();
+      sendInput({ t: "mouse", type: "mouseReleased", ...point, button: BUTTONS[event.button] || "left", buttons: event.buttons, clickCount: Math.min(lastClick.count, 3), modifiers: modifiers(event) });
+    } else if (event.pointerId === touchId) {
+      flushMove();
+      touchId = null;
+      sendInput({ t: "touch", type: cancelled ? "touchCancel" : "touchEnd", points: [] });
+    } else {
+      return;
     }
     // Focusing inside the gesture is what lets phones raise the keyboard; the
     // focus probe that follows hides it again when the tap was not on a field.
@@ -315,7 +357,7 @@
     (event) => {
       event.preventDefault();
       const scale = event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? 400 : 1;
-      send({ t: "wheel", ...toRemote(event), dx: event.deltaX * scale, dy: event.deltaY * scale, modifiers: modifiers(event) });
+      sendInput({ t: "wheel", ...toRemote(event), dx: event.deltaX * scale, dy: event.deltaY * scale, modifiers: modifiers(event) });
     },
     { passive: false },
   );
@@ -325,17 +367,24 @@
   // The input bar is a real text field so the phone or desktop IME composes
   // Korean normally. Whatever it commits is diffed against what the remote
   // field already received and sent as Backspace + insertText.
+  const MAX_BACKSPACE = 64;
+  const MAX_TEXT = 1000;
+
   function syncSink() {
-    if (composing) return;
+    // While disconnected nothing is sent and nothing is marked as sent; the
+    // input bar is cleared on reconnect because the remote field is unknown.
+    if (composing || !connected()) return;
     const value = sink.value;
     const before = [...synced];
     const after = [...value];
     let common = 0;
     while (common < before.length && common < after.length && before[common] === after[common]) common += 1;
-    const removed = before.length - common;
-    if (removed > 0) send({ t: "key", key: "Backspace", repeat: Math.min(removed, 64) });
-    const added = after.slice(common).join("");
-    if (added) send({ t: "text", text: added });
+    for (let removed = before.length - common; removed > 0; removed -= MAX_BACKSPACE) {
+      sendInput({ t: "key", key: "Backspace", repeat: Math.min(removed, MAX_BACKSPACE) });
+    }
+    for (let start = common; start < after.length; start += MAX_TEXT) {
+      sendInput({ t: "text", text: after.slice(start, start + MAX_TEXT).join("") });
+    }
     synced = value;
   }
 
@@ -350,13 +399,21 @@
     if (event.isComposing) return;
     syncSink();
   });
+  // Some phone keyboards report Backspace on an empty field only as
+  // beforeinput (keyCode 229 on keydown); forward it as a remote Backspace.
+  sink.addEventListener("beforeinput", (event) => {
+    if (event.inputType === "deleteContentBackward" && sink.value === "" && !composing) {
+      event.preventDefault();
+      pressKey("Backspace", 0);
+    }
+  });
 
   const PASSTHROUGH = new Set(["Enter", "Tab", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Delete"]);
 
   function pressKey(key, mods) {
     composing = false;
     syncSink();
-    send({ t: "key", key, modifiers: mods || 0 });
+    sendInput({ t: "key", key, modifiers: mods || 0 });
     if (key !== "Backspace") resetSink();
   }
 
@@ -368,7 +425,9 @@
       pressKey(event.key, mods);
       return;
     }
-    if ((event.ctrlKey || event.metaKey) && "acxyz".includes(event.key.toLowerCase()) && event.key.length === 1) {
+    // Copy, cut and paste stay with the local input bar (the remote clipboard
+    // is not the user's); select-all and undo/redo go to the remote field.
+    if ((event.ctrlKey || event.metaKey) && event.key.length === 1 && "ayz".includes(event.key.toLowerCase())) {
       event.preventDefault();
       pressKey(event.key, mods);
     }
@@ -413,7 +472,7 @@
   for (const [id, action] of [["back", "back"], ["reload", "reload"]]) {
     document.getElementById(id).addEventListener("click", () => {
       resetSink();
-      send({ t: "nav", action });
+      sendInput({ t: "nav", action });
     });
   }
 

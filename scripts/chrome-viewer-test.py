@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import json
 import struct
@@ -148,8 +149,10 @@ def test_given_mac_select_all_when_translating_then_linux_ctrl_is_sent() -> None
     [
         {"t": "key", "key": "F12"},
         {"t": "key", "key": "a"},
+        {"t": "key", "key": "v", "modifiers": 2},
         {"t": "mouse", "type": "mouseDragged", "x": 1, "y": 1},
         {"t": "touch", "type": "touchStart", "points": [{"x": 1, "y": 1}] * 6},
+        {"t": "touch", "type": "touchMove", "points": []},
         {"t": "nav", "action": "javascript:alert(1)"},
         {"t": "eval", "expression": "1"},
     ],
@@ -159,9 +162,11 @@ def test_given_disallowed_input_when_translating_then_rejected(message: dict) ->
         viewer.input_commands(message)
 
 
-def test_given_touch_end_when_translating_then_remaining_points_are_sent() -> None:
+@pytest.mark.parametrize("kind", ["touchEnd", "touchCancel"])
+def test_given_touch_end_when_translating_then_no_points_are_sent(kind: str) -> None:
+    # CDP: touchEnd and touchCancel must not contain touch points.
     [(method, params)] = viewer.input_commands(
-        {"t": "touch", "type": "touchEnd", "points": []}
+        {"t": "touch", "type": kind, "points": [{"x": 1, "y": 1, "id": 0}]}
     )
     assert method == "Input.dispatchTouchEvent"
     assert params["touchPoints"] == []
@@ -183,28 +188,42 @@ def test_given_mouse_press_when_translating_then_click_count_is_kept() -> None:
     assert (params["x"], params["y"]) == (10.0, 20.0)
 
 
+PUBLIC = viewer.parse_allowed_origins("https://imlinks.example.ts.net:8443")
+
+
 @pytest.mark.parametrize(
-    ("origin", "host", "allowed"),
+    ("origin", "allowed", "host", "expected"),
     [
-        ("https://imlinks.example.ts.net:8443", "imlinks.example.ts.net", True),
-        ("http://127.0.0.1:6101", "127.0.0.1:6101", True),
-        ("https://evil.example", "imlinks.example.ts.net", False),
-        (None, "imlinks.example.ts.net", False),
-        ("https://imlinks.example.ts.net", None, False),
+        ("https://imlinks.example.ts.net:8443", PUBLIC, "imauth-chrome-proxy", True),
+        ("https://IMLINKS.example.ts.net:8443", PUBLIC, None, True),
+        # Same host, other port or scheme: a different origin.
+        (
+            "https://imlinks.example.ts.net:8444",
+            PUBLIC,
+            "imlinks.example.ts.net:8444",
+            False,
+        ),
+        ("http://imlinks.example.ts.net:8443", PUBLIC, None, False),
+        ("https://evil.example", PUBLIC, "imlinks.example.ts.net:8443", False),
+        ("null", PUBLIC, None, False),
+        (None, PUBLIC, None, False),
+        # No configured origin: compare with the forwarded Host, port included.
+        ("http://127.0.0.1:6101", frozenset(), "127.0.0.1:6101", True),
+        ("http://127.0.0.1:6102", frozenset(), "127.0.0.1:6101", False),
+        ("https://viewer.example", frozenset(), "viewer.example", True),
+        ("https://viewer.example", frozenset(), None, False),
     ],
 )
-def test_given_origin_when_checking_then_only_same_host_passes(
-    origin: str | None, host: str | None, allowed: bool
+def test_given_origin_when_checking_then_scheme_host_and_port_must_match(
+    origin: str | None, allowed: frozenset, host: str | None, expected: bool
 ) -> None:
-    assert viewer.origin_allowed(origin, host) is allowed
+    assert viewer.origin_allowed(origin, allowed, host) is expected
 
 
-def test_given_outer_proxy_host_when_checking_then_forwarded_host_passes() -> None:
-    assert viewer.origin_allowed(
-        "https://imlinks.example.ts.net:8443",
-        "imauth-chrome-proxy",
-        "imlinks.example.ts.net:8443",
-    )
+def test_given_origin_list_when_parsing_then_default_ports_are_filled() -> None:
+    assert viewer.parse_allowed_origins(
+        "https://a.example, http://b.example:6101, nonsense"
+    ) == frozenset({"https://a.example:443", "http://b.example:6101"})
 
 
 def test_given_frame_when_encoding_then_header_length_prefixes_jpeg() -> None:
@@ -212,3 +231,162 @@ def test_given_frame_when_encoding_then_header_length_prefixes_jpeg() -> None:
     (length,) = struct.unpack(">I", encoded[:4])
     assert json.loads(encoded[4 : 4 + length]) == {"w": 390, "h": 700}
     assert encoded[4 + length :] == b"\xff\xd8jpeg"
+
+
+# ---- session behaviour with fake CDP and client --------------------------
+
+
+class FakePage:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, dict]] = []
+        self.closed = asyncio.Event()
+
+    async def call(self, method: str, params: dict | None = None) -> dict:
+        self.calls.append((method, params or {}))
+        return {}
+
+    async def close(self) -> None:
+        self.closed.set()
+
+
+class FakeClient:
+    def __init__(self) -> None:
+        self.sent: list = []
+
+    async def send(self, data) -> None:
+        self.sent.append(data)
+
+
+def session_with_page(generation: int = 1):
+    session = viewer.ViewerSession(
+        FakeClient(), ("127.0.0.1", 9222), viewer.ViewerRegistry()
+    )
+    page = FakePage()
+    session._page = page
+    session._generation = generation
+    return session, page
+
+
+def test_given_input_for_old_page_when_received_then_dropped() -> None:
+    async def scenario() -> list:
+        session, page = session_with_page(generation=2)
+        drain = asyncio.create_task(session._drain_inputs())
+        await session._handle_client({"t": "text", "text": "secret", "g": 1})
+        await session._handle_client({"t": "text", "text": "ok", "g": 2})
+        await asyncio.sleep(0.01)
+        drain.cancel()
+        return page.calls
+
+    assert asyncio.run(scenario()) == [("Input.insertText", {"text": "ok"})]
+
+
+def test_given_inputs_when_drained_then_order_is_kept() -> None:
+    async def scenario() -> list:
+        session, page = session_with_page()
+        drain = asyncio.create_task(session._drain_inputs())
+        for text in ("a", "b", "c"):
+            await session._handle_client({"t": "text", "text": text, "g": 1})
+        await asyncio.sleep(0.01)
+        drain.cancel()
+        return [params["text"] for _, params in page.calls]
+
+    assert asyncio.run(scenario()) == ["a", "b", "c"]
+
+
+def test_given_superseded_frame_when_new_frame_arrives_then_old_is_acked() -> None:
+    async def scenario() -> tuple:
+        session, page = session_with_page()
+        session._on_cdp_event(1, "Page.screencastFrame", {"sessionId": 7, "data": ""})
+        session._on_cdp_event(1, "Page.screencastFrame", {"sessionId": 8, "data": ""})
+        await asyncio.sleep(0.01)
+        return page.calls, session._frame_slot["sessionId"]
+
+    calls, kept = asyncio.run(scenario())
+    assert calls == [("Page.screencastFrameAck", {"sessionId": 7})]
+    assert kept == 8
+
+
+def test_given_frame_from_previous_page_when_received_then_ignored() -> None:
+    async def scenario():
+        session, _ = session_with_page(generation=3)
+        session._on_cdp_event(2, "Page.screencastFrame", {"sessionId": 1, "data": ""})
+        return session._frame_slot
+
+    assert asyncio.run(scenario()) is None
+
+
+def test_given_frame_when_forwarded_then_sent_with_generation_then_acked() -> None:
+    async def scenario() -> tuple:
+        session, page = session_with_page(generation=4)
+        task = asyncio.create_task(session._forward_frames(4))
+        session._on_cdp_event(
+            4,
+            "Page.screencastFrame",
+            {
+                "sessionId": 9,
+                "data": "/9g=",
+                "metadata": {"deviceWidth": 390, "deviceHeight": 700},
+            },
+        )
+        await asyncio.sleep(0.01)
+        task.cancel()
+        return session._client.sent, page.calls
+
+    sent, calls = asyncio.run(scenario())
+    (length,) = struct.unpack(">I", sent[0][:4])
+    assert json.loads(sent[0][4 : 4 + length])["g"] == 4
+    assert calls == [("Page.screencastFrameAck", {"sessionId": 9})]
+
+
+def test_given_second_viewer_when_it_claims_then_first_loses_ownership() -> None:
+    async def scenario() -> tuple:
+        registry = viewer.ViewerRegistry()
+        first = viewer.ViewerSession(FakeClient(), ("127.0.0.1", 9222), registry)
+        second = viewer.ViewerSession(FakeClient(), ("127.0.0.1", 9222), registry)
+        viewport = {"t": "viewport", "width": 390, "height": 700, "claim": True}
+        await first._handle_client(viewport)
+        await second._handle_client(viewport)
+        return registry.owner is second, first._wake.is_set()
+
+    assert asyncio.run(scenario()) == (True, True)
+
+
+def test_given_reconnecting_viewer_when_owner_exists_then_owner_is_kept() -> None:
+    async def scenario() -> bool:
+        registry = viewer.ViewerRegistry()
+        opened = viewer.ViewerSession(FakeClient(), ("127.0.0.1", 9222), registry)
+        stale = viewer.ViewerSession(FakeClient(), ("127.0.0.1", 9222), registry)
+        await opened._handle_client(
+            {"t": "viewport", "width": 390, "height": 700, "claim": True}
+        )
+        # A background tab reconnecting must not steal the browser.
+        await stale._handle_client(
+            {"t": "viewport", "width": 1000, "height": 700, "claim": False}
+        )
+        return registry.owner is opened
+
+    assert asyncio.run(scenario())
+
+
+def test_given_hung_cdp_call_when_it_times_out_then_pending_is_cleared(
+    monkeypatch,
+) -> None:
+    class SilentSocket:
+        async def send(self, _data) -> None:
+            return None
+
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            await asyncio.sleep(3600)
+
+    async def scenario() -> int:
+        monkeypatch.setattr(viewer, "CDP_CALL_TIMEOUT_SECS", 0.01)
+        page = viewer.CdpPage(SilentSocket(), lambda *_: None)
+        with pytest.raises(TimeoutError):
+            await page.call("Page.enable")
+        page._reader.cancel()
+        return len(page._pending)
+
+    assert asyncio.run(scenario()) == 0

@@ -80,6 +80,26 @@ def test_given_health_probe_when_handled_then_desktop_does_not_start() -> None:
         lifecycle.close()
 
 
+def test_given_dead_viewer_when_health_probed_then_unhealthy() -> None:
+    runtime = load_runtime()
+    lifecycle = runtime.BrowserLifecycle(lambda: None, lambda: None, idle_timeout=0.05)
+    server = runtime.DemandRelayServer(
+        ("127.0.0.1", 0), lifecycle, ("127.0.0.1", 9), healthy=lambda: False
+    )
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        with socket.create_connection(server.server_address, timeout=1) as probe:
+            probe.sendall(b"GET /healthz HTTP/1.1\r\nHost: test\r\n\r\n")
+            response = probe.recv(1024)
+        assert response.startswith(b"HTTP/1.1 503")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1)
+        lifecycle.close()
+
+
 def test_given_active_lease_when_idle_deadline_passes_then_stop_waits_for_release() -> (
     None
 ):

@@ -53,7 +53,7 @@ initial viewer URL as a secret until its first redirect.
 
 ## Environment Variables
 
-Application environment variables use the `IMAUTH_` prefix. The Chrome image also accepts `BROWSER_WINDOW_SIZE` (default `1366x768`), the browser window size used when no viewer is attached.
+Application environment variables use the `IMAUTH_` prefix. The Chrome image also accepts `BROWSER_WINDOW_SIZE` (default `1366x768`), the browser window size used when no viewer is attached, and `VIEWER_ALLOWED_ORIGINS`, the public viewer origin (`scheme://host:port`, comma-separated). The viewer accepts WebSockets only from that origin; Compose derives it from `IMAUTH_VIEWER_SCHEME`, `IMAUTH_HOSTNAME`, and `IMAUTH_NOVNC_PORT_0`, so it must match the URL users open.
 
 | Variable                       | Default     | Description                                      |
 | ------------------------------ | ----------- | ------------------------------------------------ |
@@ -105,6 +105,14 @@ screencast API and forwards input back to it:
 - New tabs and popups are shown automatically; a tab menu appears when more
   than one login page is open.
 - Closing the viewer removes the emulation; the user agent is never changed.
+- Only one viewer drives the browser. Opening the viewer elsewhere takes over
+  and the older one offers "continue here"; automatic reconnects never take
+  over. Input aimed at a page that is no longer on screen is dropped, and
+  input is applied in order through a bounded queue.
+- Touch is single-finger (zoom has buttons). Copy, cut, and paste stay in the
+  local input bar; select-all and undo go to the remote field.
+- If the viewer server cannot start or stops, `/healthz` reports 503 and the
+  supervisor exits so the container restarts.
 
 Login preparation is bounded separately from user input: slot wait + one connection
 budget per configured endpoint + two page budgets (target creation and navigation).

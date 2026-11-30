@@ -5,10 +5,10 @@ set -euo pipefail
 
 profile_dir="${BROWSER_PROFILE_DIR:?}"
 window_size="${BROWSER_WINDOW_SIZE:-1366x768}"
-case "$window_size" in
-  [1-9]*x[1-9]*) ;;
-  *) echo "BROWSER_WINDOW_SIZE must look like 1366x768" >&2; exit 1 ;;
-esac
+if ! [[ "$window_size" =~ ^[1-9][0-9]{2,3}x[1-9][0-9]{2,3}$ ]]; then
+  echo "BROWSER_WINDOW_SIZE must look like 1366x768" >&2
+  exit 1
+fi
 width="${window_size%x*}"
 height="${window_size#*x}"
 

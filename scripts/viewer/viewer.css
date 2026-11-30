@@ -81,3 +81,4 @@ button { min-width: 40px; padding: 0 10px; touch-action: manipulation; }
   color: var(--muted);
 }
 #overlay[hidden] { display: none; }
+#overlay[data-state="taken"] { cursor: pointer; color: var(--text); }

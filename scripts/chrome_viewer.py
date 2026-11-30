@@ -37,7 +37,8 @@ TARGET_POLL_SECS = 1.0
 IDLE_POLL_SECS = 2.0
 CDP_HTTP_TIMEOUT_SECS = 1.5
 CDP_CALL_TIMEOUT_SECS = 5.0
-CLIENT_ACK_TIMEOUT_SECS = 2.0
+CLIENT_SEND_TIMEOUT_SECS = 10.0
+INPUT_QUEUE_SIZE = 256
 FOCUS_PROBE_DELAY_SECS = 0.15
 MAX_TEXT_CHARS = 2000
 MAX_CLIENT_MESSAGE_BYTES = 64 * 1024
@@ -67,7 +68,8 @@ NAMED_KEYS: dict[str, tuple[str, int, str | None]] = {
     "ArrowDown": ("ArrowDown", 40, None),
     "Delete": ("Delete", 46, None),
 }
-SHORTCUT_LETTERS = frozenset("acvxyz")
+# Copy, cut and paste stay local: the remote clipboard is not the user's.
+SHORTCUT_LETTERS = frozenset("ayz")
 MODIFIER_MASK = 1 | 2 | 4 | 8  # Alt, Ctrl, Meta, Shift
 MOUSE_TYPES = frozenset({"mousePressed", "mouseReleased", "mouseMoved"})
 MOUSE_BUTTONS = frozenset({"none", "left", "middle", "right"})
@@ -252,6 +254,11 @@ def input_commands(message: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
             raise InputError("bad touch event")
         if len(points) > MAX_TOUCH_POINTS:
             raise InputError("too many touch points")
+        # CDP: touchEnd and touchCancel carry no points; start and move need one.
+        if event_type in ("touchEnd", "touchCancel"):
+            points = []
+        elif not points:
+            raise InputError("touch start or move needs a point")
         touch_points = []
         for point in points:
             if not isinstance(point, dict):
@@ -298,22 +305,47 @@ def encode_frame(header: dict[str, Any], jpeg: bytes) -> bytes:
     return struct.pack(">I", len(encoded)) + encoded + jpeg
 
 
-def origin_allowed(origin: str | None, *hosts: str | None) -> bool:
-    """Browsers always send Origin on WebSocket handshakes; it must be this host.
+def normalize_origin(value: str | None) -> str | None:
+    """``scheme://host:port`` with the default port filled in, or None."""
+    if not value:
+        return None
+    parts = urlsplit(value.strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return None
+    try:
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+    except ValueError:
+        return None
+    return f"{parts.scheme}://{parts.hostname.lower()}:{port}"
 
-    ``hosts`` are the Host header and, behind another reverse proxy (Tailscale
-    serve), X-Forwarded-Host. A cross-site page cannot set either on a
-    WebSocket handshake.
+
+def origin_allowed(
+    origin: str | None, allowed: frozenset[str], host: str | None
+) -> bool:
+    """Check a WebSocket handshake Origin (browsers always send it).
+
+    With ``allowed`` configured (VIEWER_ALLOWED_ORIGINS, the public viewer
+    origin) the scheme, host and port must match exactly. Without it the
+    origin's host and port must equal the Host header the proxy forwarded.
     """
-    if not origin:
+    normalized = normalize_origin(origin)
+    if normalized is None:
         return False
-    origin_host = urlsplit(origin).hostname
-    if origin_host is None:
+    if allowed:
+        return normalized in allowed
+    if not host:
         return False
-    for host in hosts:
-        if host and urlsplit(f"//{host.split(',')[0].strip()}").hostname == origin_host:
-            return True
-    return False
+    scheme = normalized.split("://", 1)[0]
+    return normalize_origin(f"{scheme}://{host.strip()}") == normalized
+
+
+def parse_allowed_origins(value: str | None) -> frozenset[str]:
+    origins = set()
+    for item in (value or "").split(","):
+        normalized = normalize_origin(item)
+        if normalized:
+            origins.add(normalized)
+    return frozenset(origins)
 
 
 def list_targets_blocking(cdp_address: tuple[str, int]) -> list[dict[str, Any]] | None:
@@ -369,46 +401,82 @@ class CdpPage:
             asyncio.get_running_loop().create_future()
         )
         self._pending[command_id] = future
-        await self._ws.send(
-            json.dumps({"id": command_id, "method": method, "params": params or {}})
-        )
-        reply = await asyncio.wait_for(future, CDP_CALL_TIMEOUT_SECS)
+        try:
+            # One deadline covers the send and the reply.
+            async with asyncio.timeout(CDP_CALL_TIMEOUT_SECS):
+                await self._ws.send(
+                    json.dumps(
+                        {"id": command_id, "method": method, "params": params or {}}
+                    )
+                )
+                reply = await future
+        finally:
+            self._pending.pop(command_id, None)
         if "error" in reply:
             raise ConnectionError(f"{method}: {reply['error'].get('message', 'error')}")
         return reply.get("result", {})
 
-    def send_nowait(self, method: str, params: dict[str, Any]) -> None:
-        asyncio.create_task(self._fire(method, params))
-
-    async def _fire(self, method: str, params: dict[str, Any]) -> None:
-        try:
-            await self.call(method, params)
-        except (TimeoutError, ConnectionError):
-            pass
-
     async def close(self) -> None:
-        await self._ws.close()
         self._reader.cancel()
+        await self._ws.close()
+
+
+class ViewerRegistry:
+    """Only the most recently opened viewer drives the browser.
+
+    Emulation (screen size, touch) applies to the whole tab, so two viewers
+    would keep overriding each other. A newer viewer takes over and the older
+    one shows a "take back" prompt.
+    """
+
+    def __init__(self) -> None:
+        self.owner: ViewerSession | None = None
+
+    def claim(self, session: ViewerSession) -> None:
+        previous, self.owner = self.owner, session
+        if previous is not None and previous is not session:
+            previous.wake()
+
+    def release(self, session: ViewerSession) -> None:
+        if self.owner is session:
+            self.owner = None
 
 
 class ViewerSession:
-    def __init__(self, client: Any, cdp_address: tuple[str, int]) -> None:
+    def __init__(
+        self,
+        client: Any,
+        cdp_address: tuple[str, int],
+        registry: ViewerRegistry,
+    ) -> None:
         self._client = client
         self._cdp_address = cdp_address
+        self._registry = registry
         self._viewport: dict[str, Any] | None = None
         self._page: CdpPage | None = None
         self._target_id: str | None = None
         self._known_ids: set[str] = set()
-        self._ack_task: asyncio.Task[None] | None = None
-        self._unacked_frame: int | None = None
+        # Bumped on every attach. Frames carry it, and input stamped with an
+        # older generation was aimed at a page that is no longer shown.
+        self._generation = 0
+        self._frame_slot: dict[str, Any] | None = None
+        self._frame_ready = asyncio.Event()
+        self._frame_task: asyncio.Task[None] | None = None
+        self._inputs: asyncio.Queue[tuple[int, str, dict[str, Any]]] = asyncio.Queue(
+            INPUT_QUEUE_SIZE
+        )
         self._focus_task: asyncio.Task[None] | None = None
         self._wake = asyncio.Event()
         self._last_status: str | None = None
         self._last_tabs: str | None = None
         self._requested_id: str | None = None
 
+    def wake(self) -> None:
+        self._wake.set()
+
     async def run(self) -> None:
         manager = asyncio.create_task(self._manage_target())
+        inputs = asyncio.create_task(self._drain_inputs())
         try:
             async for raw in self._client:
                 if isinstance(raw, bytes) or len(raw) > MAX_CLIENT_MESSAGE_BYTES:
@@ -421,12 +489,15 @@ class ViewerSession:
                     await self._handle_client(message)
         finally:
             manager.cancel()
+            inputs.cancel()
+            self._registry.release(self)
             await self._detach()
 
     async def _send_json(self, payload: dict[str, Any]) -> None:
         try:
-            await self._client.send(json.dumps(payload, ensure_ascii=False))
-        except Exception:  # client went away; run() ends on its own
+            async with asyncio.timeout(CLIENT_SEND_TIMEOUT_SECS):
+                await self._client.send(json.dumps(payload, ensure_ascii=False))
+        except Exception:  # client went away or stalled; run() ends on its own
             log.debug("viewer send failed", exc_info=True)
 
     async def _status(self, state: str) -> None:
@@ -442,12 +513,16 @@ class ViewerSession:
             except InputError:
                 return
             self._viewport = message
+            # Opening the page or tapping "continue here" takes over; automatic
+            # reconnects and resizes only take a browser nobody is driving.
+            if message.get("claim") is True or self._registry.owner is None:
+                self._registry.claim(self)
             if self._page is not None:
-                await self._apply_viewport()
+                try:
+                    await self._apply_viewport()
+                except (TimeoutError, ConnectionError):
+                    await self._detach()
             self._wake.set()
-            return
-        if kind == "ack":
-            self._acknowledge()
             return
         if kind == "tab":
             target_id = message.get("id")
@@ -455,15 +530,16 @@ class ViewerSession:
                 self._requested_id = target_id
                 self._wake.set()
             return
-        page = self._page
-        if page is None:
+        if self._page is None or message.get("g") != self._generation:
             return
         try:
             commands = input_commands(message)
         except InputError:
             return
         for method, params in commands:
-            page.send_nowait(method, params)
+            # Waiting here when the queue is full pushes back on the client
+            # instead of piling up work for a slow browser.
+            await self._inputs.put((self._generation, method, params))
         ends_gesture = (
             (kind == "mouse" and message.get("type") == "mouseReleased")
             or (kind == "touch" and message.get("type") in ("touchEnd", "touchCancel"))
@@ -471,6 +547,18 @@ class ViewerSession:
         )
         if ends_gesture:
             self._schedule_focus_probe()
+
+    async def _drain_inputs(self) -> None:
+        # One command at a time keeps input order and bounds outstanding work.
+        while True:
+            generation, method, params = await self._inputs.get()
+            page = self._page
+            if page is None or generation != self._generation:
+                continue
+            try:
+                await page.call(method, params)
+            except (TimeoutError, ConnectionError):
+                log.debug("input %s dropped", method, exc_info=True)
 
     def _schedule_focus_probe(self) -> None:
         if self._focus_task is not None:
@@ -494,35 +582,45 @@ class ViewerSession:
 
     async def _manage_target(self) -> None:
         while True:
-            targets = await asyncio.to_thread(list_targets_blocking, self._cdp_address)
-            if targets is None:
+            try:
+                await self._refresh_target()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # keep polling; the next round retries
+                log.warning("viewer target refresh failed", exc_info=True)
                 await self._detach()
-                await self._status("no-browser")
                 await self._sleep(IDLE_POLL_SECS)
-                continue
-            await self._send_tabs(targets)
-            current = (
-                self._target_id
-                if self._page and not self._page.closed.is_set()
-                else None
-            )
-            requested = self._requested_id
-            self._requested_id = None
-            if requested and any(
-                page["id"] == requested for page in visible_pages(targets)
-            ):
-                target = next(
-                    page for page in visible_pages(targets) if page["id"] == requested
-                )
-            else:
-                target = pick_target(targets, current, self._known_ids)
-            self._known_ids = {str(t.get("id")) for t in targets}
-            if target is None:
-                await self._detach()
-                await self._status("no-login")
-            elif target["id"] != current and self._viewport is not None:
-                await self._attach(target)
-            await self._sleep(TARGET_POLL_SECS)
+
+    async def _refresh_target(self) -> None:
+        if self._registry.owner is not self:
+            await self._detach()
+            await self._status("taken" if self._viewport else "connecting")
+            await self._sleep(IDLE_POLL_SECS)
+            return
+        targets = await asyncio.to_thread(list_targets_blocking, self._cdp_address)
+        if targets is None:
+            await self._detach()
+            await self._status("no-browser")
+            await self._sleep(IDLE_POLL_SECS)
+            return
+        await self._send_tabs(targets)
+        current = (
+            self._target_id if self._page and not self._page.closed.is_set() else None
+        )
+        pages = visible_pages(targets)
+        requested, self._requested_id = self._requested_id, None
+        target = next((page for page in pages if page["id"] == requested), None)
+        if target is None:
+            target = pick_target(targets, current, self._known_ids)
+        # Only pages that were shown count as known, so a popup that started
+        # as about:blank still wins once it navigates.
+        self._known_ids = {str(page["id"]) for page in pages}
+        if target is None:
+            await self._detach()
+            await self._status("no-login")
+        elif target["id"] != current and self._viewport is not None:
+            await self._attach(target)
+        await self._sleep(TARGET_POLL_SECS)
 
     async def _sleep(self, seconds: float) -> None:
         self._wake.clear()
@@ -555,13 +653,22 @@ class ViewerSession:
         await self._detach()
         try:
             websocket = await websockets.connect(
-                target["webSocketDebuggerUrl"], max_size=None, ping_interval=None
+                target["webSocketDebuggerUrl"],
+                max_size=None,
+                ping_interval=None,
+                open_timeout=CDP_CALL_TIMEOUT_SECS,
             )
-        except (OSError, websockets.exceptions.WebSocketException):
+        except (OSError, TimeoutError, websockets.exceptions.WebSocketException):
             await self._status("no-login")
             return
-        self._page = CdpPage(websocket, self._on_cdp_event)
+        self._generation += 1
+        generation = self._generation
+        self._page = CdpPage(
+            websocket,
+            lambda method, params: self._on_cdp_event(generation, method, params),
+        )
         self._target_id = target["id"]
+        self._frame_task = asyncio.create_task(self._forward_frames(generation))
         try:
             await self._page.call("Page.enable")
             await self._apply_viewport()
@@ -579,60 +686,80 @@ class ViewerSession:
         await page.call("Page.stopScreencast")
         await page.call("Emulation.setDeviceMetricsOverride", emulation["metrics"])
         await page.call("Emulation.setTouchEmulationEnabled", emulation["touch"])
-        self._unacked_frame = None
         await page.call("Page.startScreencast", emulation["screencast"])
 
     async def _detach(self) -> None:
         page, self._page = self._page, None
         self._target_id = None
-        self._unacked_frame = None
-        if self._ack_task is not None:
-            self._ack_task.cancel()
-            self._ack_task = None
+        self._frame_slot = None
+        if self._frame_task is not None:
+            self._frame_task.cancel()
+            self._frame_task = None
         if page is not None:
             try:
                 await page.close()
             except Exception:  # closing a dead socket is fine
                 log.debug("CDP close failed", exc_info=True)
 
-    def _on_cdp_event(self, method: str, params: dict[str, Any]) -> None:
+    def _on_cdp_event(
+        self, generation: int, method: str, params: dict[str, Any]
+    ) -> None:
+        if generation != self._generation:
+            return
         if method == "Page.screencastFrame":
-            asyncio.create_task(self._forward_frame(params))
+            dropped, self._frame_slot = self._frame_slot, params
+            if dropped is not None:
+                # Superseded before it was sent; release it so Chromium keeps
+                # producing frames.
+                self._ack_frame(dropped)
+            self._frame_ready.set()
         elif method in ("Inspector.detached", "Inspector.targetCrashed"):
             self._wake.set()
 
-    async def _forward_frame(self, params: dict[str, Any]) -> None:
+    def _ack_frame(self, params: dict[str, Any]) -> None:
+        page = self._page
+        session_id = params.get("sessionId")
+        if page is None or session_id is None:
+            return
+        asyncio.create_task(self._ack(page, session_id))
+
+    async def _ack(self, page: CdpPage, session_id: int) -> None:
+        try:
+            await page.call("Page.screencastFrameAck", {"sessionId": session_id})
+        except (TimeoutError, ConnectionError):
+            pass
+
+    async def _forward_frames(self, generation: int) -> None:
         import base64
 
-        session_id = params.get("sessionId")
-        metadata = params.get("metadata", {})
-        try:
-            jpeg = base64.b64decode(params.get("data", ""))
-        except ValueError:
-            return
-        self._unacked_frame = session_id
-        header = {
-            "w": metadata.get("deviceWidth"),
-            "h": metadata.get("deviceHeight"),
-            "top": metadata.get("offsetTop", 0),
-        }
-        try:
-            await self._client.send(encode_frame(header, jpeg))
-        except Exception:  # noqa: BLE001
-            return
-        if self._ack_task is not None:
-            self._ack_task.cancel()
-        self._ack_task = asyncio.create_task(self._ack_after_timeout())
-
-    async def _ack_after_timeout(self) -> None:
-        # A viewer that dropped a frame must not freeze the stream.
-        await asyncio.sleep(CLIENT_ACK_TIMEOUT_SECS)
-        self._acknowledge()
-
-    def _acknowledge(self) -> None:
-        session_id, self._unacked_frame = self._unacked_frame, None
-        if session_id is not None and self._page is not None:
-            self._page.send_nowait("Page.screencastFrameAck", {"sessionId": session_id})
+        # One frame in flight per viewer: the next frame is acknowledged only
+        # after the previous one reached the viewer's socket, so a slow link
+        # lowers the frame rate instead of queueing frames.
+        while True:
+            await self._frame_ready.wait()
+            self._frame_ready.clear()
+            params, self._frame_slot = self._frame_slot, None
+            if params is None or generation != self._generation:
+                continue
+            metadata = params.get("metadata", {})
+            try:
+                jpeg = base64.b64decode(params.get("data", ""))
+            except ValueError:
+                self._ack_frame(params)
+                continue
+            header = {
+                "g": generation,
+                "w": metadata.get("deviceWidth"),
+                "h": metadata.get("deviceHeight"),
+                "top": metadata.get("offsetTop", 0),
+            }
+            try:
+                async with asyncio.timeout(CLIENT_SEND_TIMEOUT_SECS):
+                    await self._client.send(encode_frame(header, jpeg))
+            except Exception:  # stalled or gone viewer: stop streaming
+                log.debug("frame send failed", exc_info=True)
+                return
+            self._ack_frame(params)
 
 
 def _http_response(
@@ -651,17 +778,24 @@ def _http_response(
     )
 
 
-async def _serve(host: str, port: int, cdp_address: tuple[str, int]) -> None:
+async def _serve(
+    host: str,
+    port: int,
+    cdp_address: tuple[str, int],
+    allowed_origins: frozenset[str],
+    on_ready: Callable[[], None],
+) -> None:
     import websockets
+
+    registry = ViewerRegistry()
 
     async def process_request(path: str, headers: Any) -> Any:
         route = urlsplit(path).path
         if route == WS_PATH:
             if not origin_allowed(
-                headers.get("Origin"),
-                headers.get("Host"),
-                headers.get("X-Forwarded-Host"),
+                headers.get("Origin"), allowed_origins, headers.get("Host")
             ):
+                log.warning("viewer WebSocket rejected: origin not allowed")
                 return _http_response(
                     403, "text/plain; charset=utf-8", b"origin not allowed"
                 )
@@ -673,7 +807,7 @@ async def _serve(host: str, port: int, cdp_address: tuple[str, int]) -> None:
         return _http_response(200, content_type, (STATIC_DIR / name).read_bytes())
 
     async def handler(client: Any, _path: str | None = None) -> None:
-        await ViewerSession(client, cdp_address).run()
+        await ViewerSession(client, cdp_address, registry).run()
 
     async with websockets.serve(
         handler,
@@ -684,8 +818,15 @@ async def _serve(host: str, port: int, cdp_address: tuple[str, int]) -> None:
         ping_interval=20,
         ping_timeout=20,
     ):
+        on_ready()
         await asyncio.Future()
 
 
-def serve_forever(host: str, port: int, cdp_address: tuple[str, int]) -> None:
-    asyncio.run(_serve(host, port, cdp_address))
+def serve_forever(
+    host: str,
+    port: int,
+    cdp_address: tuple[str, int],
+    allowed_origins: frozenset[str] = frozenset(),
+    on_ready: Callable[[], None] = lambda: None,
+) -> None:
+    asyncio.run(_serve(host, port, cdp_address, allowed_origins, on_ready))
