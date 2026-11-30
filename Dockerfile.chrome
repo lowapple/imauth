@@ -17,7 +17,8 @@ RUN apt-get update \
         xvfb \
     && sed -i 's/^# *\(ko_KR.UTF-8\)/\1/' /etc/locale.gen \
     && locale-gen \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -m 1777 /tmp/.X11-unix
 
 # UID 1000 matches the previous image, so the mounted Chromium profile keeps
 # its ownership and saved logins.
