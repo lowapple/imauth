@@ -28,10 +28,10 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: test chrome runtime supervisor
+      - name: test chrome runtime supervisor and viewer
         run: |
           python -m pip install pytest
-          python -m pytest -q scripts/chrome-runtime-test.py
+          python -m pytest -q scripts/chrome-runtime-test.py scripts/chrome-viewer-test.py
 
   proto:
     runs-on: ubuntu-latest

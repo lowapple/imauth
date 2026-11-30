@@ -3,11 +3,10 @@ x-chrome: &chrome
   shm_size: "2gb"
   restart: unless-stopped
   environment:
-    VNC_RESOLUTION: ${BROWSER_KASM_RESOLUTION:-1366x768}
+    BROWSER_WINDOW_SIZE: ${BROWSER_WINDOW_SIZE:-1366x768}
     IMAUTH_BROWSER_IDLE_TIMEOUT_SECS: ${IMAUTH_BROWSER_IDLE_TIMEOUT_SECS:-60}
-    # KasmVNC needs a non-empty password to start its daemon. Auth is disabled
-    # in the chrome image (-SecurityTypes None), so login is always immediate.
-    VNC_PW: imauth
+    # Public viewer origin; the viewer rejects WebSockets from any other origin.
+    VIEWER_ALLOWED_ORIGINS: ${IMAUTH_VIEWER_SCHEME:-http}://${IMAUTH_HOSTNAME:-localhost}:${IMAUTH_NOVNC_PORT_0:-6101}
   healthcheck: &chrome-healthcheck
     test: ["CMD-SHELL", "curl -f http://$$(hostname -i | awk '{print $$1}'):9223/healthz"]
     interval: 3s
@@ -25,7 +24,7 @@ services:
     container_name: imauth-chrome-0
     <<: *chrome
     volumes:
-      - ${IMAUTH_DATA:-../imauth-data}/chrome-0:/home/kasm-user/.config/chromium:rw
+      - ${IMAUTH_DATA:-../imauth-data}/chrome-0:/home/imauth/.config/chromium:rw
     healthcheck: *chrome-healthcheck
 
   chrome-0-proxy:

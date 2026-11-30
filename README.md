@@ -1,6 +1,6 @@
 # imauth
 
-Browser-based authentication service with gRPC API. Login uses a user-driven Chromium and Kasm browser viewer for 2FA, CAPTCHA, and other interactive challenges.
+Browser-based authentication service with gRPC API. Login uses a user-driven Chromium and a lightweight screencast viewer, usable from phones and desktops, for 2FA, CAPTCHA, and other interactive challenges.
 
 ## Quick Start (Docker Compose)
 
@@ -24,7 +24,7 @@ docker compose ps
 | Host Port | Container / Service | Purpose                      | Required             |
 | --------- | ------------------- | ---------------------------- | -------------------- |
 | **6100**  | `server:50051`      | gRPC API                     | ✅ Always            |
-| **6101**  | `chrome-0-proxy:8080` | Kasm browser viewer (loopback by default) | ✅ User-driven login |
+| **6101**  | `chrome-0-proxy:8080` | Browser viewer (loopback by default) | ✅ User-driven login |
 
 > **Note:** All external ports live in the `610X` range to avoid collisions with other services.
 
@@ -48,24 +48,25 @@ initial viewer URL as a secret until its first redirect.
 | Port | Service        | Purpose                        |
 | ---- | -------------- | ------------------------------ |
 | 9223 | `chrome-0`     | On-demand CDP relay for the server |
-| 9222 | `chrome-0` loopback | Chromium CDP, available while the desktop is running |
+| 9222 | `chrome-0` loopback | Chromium CDP, available while the browser is running |
+| 6901 | `chrome-0` | Screencast viewer (page + WebSocket), reached only through the proxy |
 
 ## Environment Variables
 
-Application environment variables use the `IMAUTH_` prefix. The Chrome image also accepts Kasm settings such as `VNC_RESOLUTION`.
+Application environment variables use the `IMAUTH_` prefix. The Chrome image also accepts `BROWSER_WINDOW_SIZE` (default `1366x768`), the browser window size used when no viewer is attached, and `VIEWER_ALLOWED_ORIGINS`, the public viewer origin (`scheme://host:port`, comma-separated). The viewer accepts WebSockets only from that origin; Compose derives it from `IMAUTH_VIEWER_SCHEME`, `IMAUTH_HOSTNAME`, and `IMAUTH_NOVNC_PORT_0`, so it must match the URL users open.
 
 | Variable                       | Default     | Description                                      |
 | ------------------------------ | ----------- | ------------------------------------------------ |
 | `IMAUTH_ENCRYPTION_KEY`        | —           | **Required.** 32-byte base64-encoded AES-256 key |
 | `IMAUTH_API_KEY`               | —           | **Required.** gRPC API key for client auth       |
-| `IMAUTH_VIEWER_TOKEN`          | —           | **Required.** Static noVNC viewer access token   |
-| `IMAUTH_HOSTNAME`              | `localhost` | Hostname used in Kasm browser viewer URLs        |
+| `IMAUTH_VIEWER_TOKEN`          | —           | **Required.** Static browser viewer access token |
+| `IMAUTH_HOSTNAME`              | `localhost` | Hostname used in browser viewer URLs             |
 | `IMAUTH_HOSTPORT`              | `6100`      | Host port mapped to gRPC (50051)                 |
-| `IMAUTH_NOVNC_PORT_0`          | `6101`      | Host port for noVNC viewer                        |
+| `IMAUTH_NOVNC_PORT_0`          | `6101`      | Host port for the browser viewer (legacy name)    |
 | `IMAUTH_VIEWER_SCHEME`         | `http`      | Public viewer URL scheme (`https` behind TLS)     |
 | `IMAUTH_VIEWER_COOKIE_SECURE`  | —           | Set to `Secure` behind an HTTPS viewer endpoint  |
 | `IMAUTH_DATA`                  | `../imauth-data` | Host directory for persisted chrome/server data |
-| `IMAUTH_BROWSER_IDLE_TIMEOUT_SECS` | `60` | Stop Chromium and the desktop after the last CDP connection is released |
+| `IMAUTH_BROWSER_IDLE_TIMEOUT_SECS` | `60` | Stop Chromium after the last CDP connection is released |
 | `IMAUTH_BROWSER_ACQUIRE_TIMEOUT_SECS` | `30` | Maximum wait for an occupied browser slot |
 | `IMAUTH_CDP_CONNECT_TIMEOUT_SECS` | `30` | Connection budget per Chrome instance, including cold startup |
 | `IMAUTH_PAGE_TIMEOUT_SECS` | `30` | Login page navigation timeout |
@@ -74,13 +75,44 @@ Application environment variables use the `IMAUTH_` prefix. The Chrome image als
 
 ### Browser lifecycle and login limits
 
-The Chrome sidecar starts only a small CDP supervisor. The first CDP request starts
-Chromium, KasmVNC, and the desktop; simultaneous requests share that startup.
-`GET :9223/healthz` checks the supervisor without starting Chrome. After the last
-CDP connection closes and the idle interval expires, the desktop stops and the
-mounted Chromium profile remains available for the next login. A viewer tab alone
-does not keep a completed login alive; start a login through the API before opening
-its viewer URL.
+The Chrome sidecar starts only a small CDP supervisor and the viewer server.
+The first CDP request starts Chromium on a private Xvfb display (no desktop or
+VNC server); simultaneous requests share that startup. `GET :9223/healthz`
+checks the supervisor without starting Chrome. After the last CDP connection
+closes and the idle interval expires, Chromium stops and the mounted profile
+remains available for the next login. A viewer tab alone neither starts the
+browser nor keeps it alive; start a login through the API before opening its
+viewer URL.
+
+### Browser viewer
+
+The viewer URL opens a small page that streams the login tab with the CDP
+screencast API and forwards input back to it:
+
+- The page reports its size and whether it has a touch screen. Chromium then
+  emulates that screen, so a phone gets the mobile login page with touch input
+  and a desktop gets a desktop-sized page with mouse and wheel input. On phones
+  the emulated height stays fixed while the keyboard is open.
+- Text goes through a real input field at the bottom, so the device keyboard,
+  Korean IME composition, paste, and one-time-code autofill work. Committed text
+  is sent with `Input.insertText`; the field switches to a password field when
+  the focused page field is a password.
+- The −/+ buttons zoom between 50% and 125%. Below 100% the remote page gets
+  a wider viewport and is shrunk to fit, so pages wider than a phone are not
+  cut off. The choice is remembered per browser.
+- Frames are JPEG and acknowledged by the viewer, so a slow connection lowers
+  the frame rate instead of building a backlog.
+- New tabs and popups are shown automatically; a tab menu appears when more
+  than one login page is open.
+- Closing the viewer removes the emulation; the user agent is never changed.
+- Only one viewer drives the browser. Opening the viewer elsewhere takes over
+  and the older one offers "continue here"; automatic reconnects never take
+  over. Input aimed at a page that is no longer on screen is dropped, and
+  input is applied in order through a bounded queue.
+- Touch is single-finger (zoom has buttons). Copy, cut, and paste stay in the
+  local input bar; select-all and undo go to the remote field.
+- If the viewer server cannot start or stops, `/healthz` reports 503 and the
+  supervisor exits so the container restarts.
 
 Login preparation is bounded separately from user input: slot wait + one connection
 budget per configured endpoint + two page budgets (target creation and navigation).
@@ -119,14 +151,14 @@ When published, container images use the version from `VERSION` without a leadin
 | Image                       | Contents                               |
 | --------------------------- | -------------------------------------- |
 | `ghcr.io/lowapple/imauth`              | gRPC server + CLI (slim runtime)       |
-| `ghcr.io/lowapple/imauth-chrome`       | Chromium + Kasm browser viewer sidecar |
+| `ghcr.io/lowapple/imauth-chrome`       | Chromium + screencast viewer sidecar   |
 | `ghcr.io/lowapple/imauth-chrome-proxy` | Authenticated browser viewer proxy     |
 
 ```bash
 # Pull a specific release (or :latest)
-docker pull ghcr.io/lowapple/imauth:0.8.0
-docker pull ghcr.io/lowapple/imauth-chrome:0.8.0
-docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.8.0
+docker pull ghcr.io/lowapple/imauth:0.9.0
+docker pull ghcr.io/lowapple/imauth-chrome:0.9.0
+docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.9.0
 ```
 
 Local image builds use the Makefile:
@@ -149,7 +181,7 @@ Release, so install it directly without cloning or running `protoc`:
 
 ```bash
 # Replace the tag/version with the one from the Releases page
-pip install https://github.com/imyounjs/imauth/releases/download/v0.8.0/imauth-0.8.0-py3-none-any.whl
+pip install https://github.com/lowapple/imauth/releases/download/v0.9.0/imauth-0.9.0-py3-none-any.whl
 ```
 
 ```python
@@ -161,7 +193,7 @@ for event in client.login(Platform.INSTAGRAM):
     print(event.status, event.viewer_url)  # open viewer_url to finish login
 ```
 
-> Installing from source (`pip install "git+https://github.com/imyounjs/imauth.git#subdirectory=sdk/python"`)
+> Installing from source (`pip install "git+https://github.com/lowapple/imauth.git#subdirectory=sdk/python"`)
 > is **not** supported: the generated `imauth/v1/*_pb2.py` stubs are gitignored
 > and only produced during the release build. Use the published wheel instead.
 
@@ -172,7 +204,7 @@ shell without installing anything permanently:
 
 ```bash
 # Point uvx at the release wheel; everything after `imauth` is the CLI
-WHL=https://github.com/imyounjs/imauth/releases/download/v0.8.0/imauth-0.8.0-py3-none-any.whl
+WHL=https://github.com/lowapple/imauth/releases/download/v0.9.0/imauth-0.9.0-py3-none-any.whl
 
 export IMAUTH_URL=localhost:6100
 export IMAUTH_API_KEY=<key>

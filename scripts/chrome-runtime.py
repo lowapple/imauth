@@ -12,19 +12,25 @@ import signal
 import socket
 import socketserver
 import subprocess
+import sys
 import threading
 import time
+import traceback
 from collections.abc import Callable
 from pathlib import Path
 from types import FrameType
 from typing import ClassVar, Final
 
 HEADER_LIMIT, HEADER_TIMEOUT_SECS = 65_536, 2.0
-UPSTREAM_CONNECT_TIMEOUT_SECS, DESKTOP_STOP_TIMEOUT_SECS = 10.0, 5.0
-DESKTOP_STARTUP_TIMEOUT_SECS: Final = 25.0
+UPSTREAM_CONNECT_TIMEOUT_SECS, BROWSER_STOP_TIMEOUT_SECS = 10.0, 5.0
+BROWSER_STARTUP_TIMEOUT_SECS: Final = 25.0
 UPSTREAM_PROBE_TIMEOUT_SECS, PROCESS_POLL_SECS, PROCESS_WAIT_SECS = 0.2, 0.1, 1.0
 STARTUP_FAILURE_COOLDOWN_SECS: Final = 5.0
 HEALTH_RESPONSE: Final = b"HTTP/1.1 200 OK\r\nContent-Length:2\r\n\r\nOK"
+UNHEALTHY_RESPONSE: Final = (
+    b"HTTP/1.1 503 Service Unavailable\r\nContent-Length:6\r\n\r\nVIEWER"
+)
+VIEWER_STARTUP_TIMEOUT_SECS: Final = 10.0
 
 
 class BrowserLifecycle:
@@ -144,13 +150,15 @@ def relay_sockets(client: socket.socket, upstream: socket.socket) -> None:
 class DemandRelayHandler(socketserver.BaseRequestHandler):
     lifecycle: ClassVar[BrowserLifecycle]
     upstream_address: ClassVar[tuple[str, int]]
+    healthy: ClassVar[Callable[[], bool]]
 
     def handle(self) -> None:
         request = self._read_request()
         if request is None:
             return
         if request.split(b" ", 2)[:2] == [b"GET", b"/healthz"]:
-            self.request.sendall(HEALTH_RESPONSE)
+            healthy = type(self).healthy()
+            self.request.sendall(HEALTH_RESPONSE if healthy else UNHEALTHY_RESPONSE)
             return
         try:
             self.lifecycle.acquire()
@@ -195,20 +203,33 @@ class DemandRelayServer(socketserver.ThreadingTCPServer):
         address: tuple[str, int],
         lifecycle: BrowserLifecycle,
         upstream_address: tuple[str, int],
+        healthy: Callable[[], bool] = lambda: True,
     ) -> None:
         handler_type = type(
             "ScopedDemandRelayHandler",
             (DemandRelayHandler,),
-            {"lifecycle": lifecycle, "upstream_address": upstream_address},
+            {
+                "lifecycle": lifecycle,
+                "upstream_address": upstream_address,
+                "healthy": staticmethod(healthy),
+            },
         )
         super().__init__(address, handler_type)
 
 
-class DesktopProcess:
+class BrowserProcess:
+    """Xvfb + Chromium started by scripts/browser-session.sh as one tree."""
+
     def __init__(
-        self, user_uid: int, startup_timeout: float = DESKTOP_STARTUP_TIMEOUT_SECS
+        self,
+        user_uid: int,
+        user: str = "imauth",
+        profile_dir: str = "/home/imauth/.config/chromium",
+        startup_timeout: float = BROWSER_STARTUP_TIMEOUT_SECS,
     ) -> None:
         self._user_uid = user_uid
+        self._user = user
+        self._profile_dir = Path(profile_dir)
         self._startup_timeout = startup_timeout
         self._process: subprocess.Popen[bytes] | None = None
         self._known_pids: list[tuple[int, int]] = []
@@ -216,32 +237,33 @@ class DesktopProcess:
     def start(self) -> None:
         if self._cdp_ready():
             if self._process is None or self._process.poll() is not None:
-                # Adopting a desktop whose supervisor is gone: rebuild
+                # Adopting a browser whose supervisor is gone: rebuild
                 # ownership or a later stop() finds nothing to signal. The
-                # container runs only the desktop as kasm-user, so a UID
-                # scan is exact here.
+                # container runs only the browser as the browser user, so a
+                # UID scan is exact here.
                 self._adopt_owned_pids()
             return
         if self._owned_pids():
             self.stop()
-        for lock_path in Path("/home/kasm-user/.config/chromium").glob("Singleton*"):
+        for lock_path in self._profile_dir.glob("Singleton*"):
             try:
                 lock_path.unlink()
             except FileNotFoundError:
                 continue
-        command = "runuser -u kasm-user -- /dockerstartup/kasm_default_profile.sh /dockerstartup/vnc_startup.sh /dockerstartup/kasm_startup.sh --wait"
-        self._process = subprocess.Popen(command.split())
+        self._process = subprocess.Popen(
+            ["runuser", "-u", self._user, "--", "/scripts/browser-session.sh"]
+        )
         deadline = time.monotonic() + self._startup_timeout
         while time.monotonic() < deadline:
             if self._process.poll() is not None:
                 self.stop()
-                raise OSError("desktop startup exited before CDP became ready")
+                raise OSError("browser startup exited before CDP became ready")
             if self._cdp_ready():
                 self._known_pids = self._recorded_owned_pids()
                 return
             time.sleep(PROCESS_POLL_SECS)
         self.stop()
-        raise OSError("desktop CDP did not become ready before timeout")
+        raise OSError("browser CDP did not become ready before timeout")
 
     def _cdp_ready(self) -> bool:
         # Require a real CDP identity, not just an open TCP port — anything
@@ -263,7 +285,7 @@ class DesktopProcess:
         if self._process is not None and self._process.poll() is None:
             self._process.terminate()
         self._signal_owned(signal.SIGTERM)
-        deadline = time.monotonic() + DESKTOP_STOP_TIMEOUT_SECS
+        deadline = time.monotonic() + BROWSER_STOP_TIMEOUT_SECS
         while self._owned_pids() and time.monotonic() < deadline:
             time.sleep(PROCESS_POLL_SECS)
         self._signal_owned(signal.SIGKILL)
@@ -319,7 +341,7 @@ class DesktopProcess:
         return recorded
 
     def _owned_pids(self) -> list[int]:
-        # Signal only the desktop's process tree. Recorded roots are matched
+        # Signal only the browser's process tree. Recorded roots are matched
         # on their /proc start time so a PID reused by an unrelated process
         # is never signalled; reparented children stay reachable through the
         # recorded set after a supervisor death.
@@ -363,6 +385,44 @@ class DesktopProcess:
         return owned
 
 
+def start_viewer(bind_address: str) -> threading.Thread:
+    """Start the viewer server and wait until it listens.
+
+    The viewer only reads the browser that a login already started; it never
+    takes a lease, so an open viewer tab cannot keep the browser alive. If the
+    viewer stops, the supervisor shuts down so the container restarts instead
+    of staying "healthy" without a login screen.
+    """
+    import importlib.util
+
+    viewer_path = Path(__file__).with_name("chrome_viewer.py")
+    spec = importlib.util.spec_from_file_location("chrome_viewer", viewer_path)
+    if spec is None or spec.loader is None:
+        raise OSError(f"viewer module missing: {viewer_path}")
+    viewer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(viewer)
+    port = int(os.environ.get("VIEWER_PORT", "6901"))
+    allowed = viewer.parse_allowed_origins(os.environ.get("VIEWER_ALLOWED_ORIGINS"))
+    ready = threading.Event()
+
+    def run() -> None:
+        try:
+            viewer.serve_forever(
+                bind_address, port, ("127.0.0.1", 9222), allowed, ready.set
+            )
+        except Exception:  # noqa: BLE001 - any viewer failure must stop the container
+            traceback.print_exc()
+        finally:
+            print("viewer stopped; shutting down", file=sys.stderr, flush=True)
+            os.kill(os.getpid(), signal.SIGTERM)
+
+    thread = threading.Thread(target=run, name="viewer", daemon=True)
+    thread.start()
+    if not ready.wait(VIEWER_STARTUP_TIMEOUT_SECS):
+        raise OSError(f"viewer did not listen on {bind_address}:{port}")
+    return thread
+
+
 def reap_children(_signum: int, _frame: FrameType | None) -> None:
     try:
         while os.waitpid(-1, os.WNOHANG)[0] != 0:
@@ -376,11 +436,21 @@ def main() -> None:
     bind_address = os.environ.get("CDP_RELAY_BIND_ADDR") or socket.gethostbyname(
         socket.gethostname()
     )
-    desktop = DesktopProcess(user_uid=int(os.environ.get("KASM_USER_UID", "1000")))
-    lifecycle = BrowserLifecycle(desktop.start, desktop.stop, idle_timeout)
+    browser = BrowserProcess(
+        user_uid=int(os.environ.get("BROWSER_USER_UID", "1000")),
+        user=os.environ.get("BROWSER_USER", "imauth"),
+        profile_dir=os.environ.get(
+            "BROWSER_PROFILE_DIR", "/home/imauth/.config/chromium"
+        ),
+    )
+    lifecycle = BrowserLifecycle(browser.start, browser.stop, idle_timeout)
     signal.signal(signal.SIGCHLD, reap_children)
+    viewer_thread = start_viewer(bind_address)
     with DemandRelayServer(
-        (bind_address, 9223), lifecycle, ("127.0.0.1", 9222)
+        (bind_address, 9223),
+        lifecycle,
+        ("127.0.0.1", 9222),
+        healthy=viewer_thread.is_alive,
     ) as server:
 
         def stop_server(_signum: int, _frame: FrameType | None) -> None:

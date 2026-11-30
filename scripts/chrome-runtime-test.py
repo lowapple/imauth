@@ -80,6 +80,26 @@ def test_given_health_probe_when_handled_then_desktop_does_not_start() -> None:
         lifecycle.close()
 
 
+def test_given_dead_viewer_when_health_probed_then_unhealthy() -> None:
+    runtime = load_runtime()
+    lifecycle = runtime.BrowserLifecycle(lambda: None, lambda: None, idle_timeout=0.05)
+    server = runtime.DemandRelayServer(
+        ("127.0.0.1", 0), lifecycle, ("127.0.0.1", 9), healthy=lambda: False
+    )
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        with socket.create_connection(server.server_address, timeout=1) as probe:
+            probe.sendall(b"GET /healthz HTTP/1.1\r\nHost: test\r\n\r\n")
+            response = probe.recv(1024)
+        assert response.startswith(b"HTTP/1.1 503")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1)
+        lifecycle.close()
+
+
 def test_given_active_lease_when_idle_deadline_passes_then_stop_waits_for_release() -> (
     None
 ):
@@ -159,7 +179,7 @@ def cdp_probe(body: bytes = b'{"Browser": "Chromium/139.0"}') -> mock.MagicMock:
 
 def test_given_cdp_probe_when_checking_ready_then_http11_request_is_sent() -> None:
     runtime = load_runtime()
-    desktop = runtime.DesktopProcess(1000)
+    desktop = runtime.BrowserProcess(1000)
     probe = cdp_probe()
 
     with mock.patch.object(runtime.socket, "create_connection", return_value=probe):
@@ -176,7 +196,7 @@ def test_given_orphaned_desktop_when_starting_then_locks_stay_and_no_relaunch() 
     None
 ):
     runtime = load_runtime()
-    desktop = runtime.DesktopProcess(1000)
+    desktop = runtime.BrowserProcess(1000)
     dead_supervisor = mock.Mock()
     dead_supervisor.poll.return_value = 129
     desktop._process = dead_supervisor
@@ -185,7 +205,7 @@ def test_given_orphaned_desktop_when_starting_then_locks_stay_and_no_relaunch() 
         mock.patch.object(
             runtime.socket, "create_connection", return_value=cdp_probe()
         ),
-        mock.patch.object(runtime.DesktopProcess, "_adopt_owned_pids") as adopt,
+        mock.patch.object(runtime.BrowserProcess, "_adopt_owned_pids") as adopt,
         mock.patch.object(runtime.subprocess, "Popen") as popen,
     ):
         desktop.start()
@@ -198,7 +218,7 @@ def test_given_half_dead_desktop_when_starting_then_stop_runs_before_relaunch() 
     None
 ):
     runtime = load_runtime()
-    desktop = runtime.DesktopProcess(1000)
+    desktop = runtime.BrowserProcess(1000)
     stops: list[str] = []
     desktop.stop = lambda: stops.append("stop")
     launched = mock.Mock()
@@ -210,7 +230,7 @@ def test_given_half_dead_desktop_when_starting_then_stop_runs_before_relaunch() 
             "create_connection",
             side_effect=[OSError(), cdp_probe()],
         ),
-        mock.patch.object(runtime.DesktopProcess, "_owned_pids", return_value=[123]),
+        mock.patch.object(runtime.BrowserProcess, "_owned_pids", return_value=[123]),
         mock.patch.object(runtime.subprocess, "Popen", return_value=launched),
     ):
         desktop.start()
@@ -220,7 +240,7 @@ def test_given_half_dead_desktop_when_starting_then_stop_runs_before_relaunch() 
 
 def test_given_non_cdp_listener_when_starting_then_not_adopted() -> None:
     runtime = load_runtime()
-    desktop = runtime.DesktopProcess(1000)
+    desktop = runtime.BrowserProcess(1000)
     launched = mock.Mock()
     launched.poll.return_value = None
     calls = 0
@@ -236,7 +256,7 @@ def test_given_non_cdp_listener_when_starting_then_not_adopted() -> None:
         mock.patch.object(
             runtime.socket, "create_connection", side_effect=fake_connect
         ),
-        mock.patch.object(runtime.DesktopProcess, "_owned_pids", return_value=[]),
+        mock.patch.object(runtime.BrowserProcess, "_owned_pids", return_value=[]),
         mock.patch.object(
             runtime.subprocess, "Popen", return_value=launched
         ) as popen,
@@ -248,11 +268,11 @@ def test_given_non_cdp_listener_when_starting_then_not_adopted() -> None:
 
 def test_given_reused_pid_when_signaling_then_unrelated_process_is_skipped() -> None:
     runtime = load_runtime()
-    desktop = runtime.DesktopProcess(1000)
+    desktop = runtime.BrowserProcess(1000)
     desktop._known_pids = [(4321, 111)]
 
     with mock.patch.object(
-        runtime.DesktopProcess, "_proc_start_time", return_value=222
+        runtime.BrowserProcess, "_proc_start_time", return_value=222
     ):
         assert desktop._owned_pids() == []
 

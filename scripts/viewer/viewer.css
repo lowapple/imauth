@@ -1,0 +1,84 @@
+:root {
+  --bg: #f4f4f5;
+  --panel: #ffffff;
+  --text: #18181b;
+  --muted: #71717a;
+  --line: #d4d4d8;
+  --accent: #2563eb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09090b;
+    --panel: #18181b;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --line: #3f3f46;
+    --accent: #60a5fa;
+  }
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.4 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  overscroll-behavior: none;
+}
+body { display: flex; flex-direction: column; }
+#bar, #keys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px max(8px, env(safe-area-inset-left)) 6px max(8px, env(safe-area-inset-right));
+  background: var(--panel);
+  border-color: var(--line);
+  border-style: solid;
+  border-width: 0;
+  flex: none;
+  z-index: 2;
+}
+#bar { border-bottom-width: 1px; padding-top: max(6px, env(safe-area-inset-top)); }
+#keys { border-top-width: 1px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+button, select, input {
+  font: inherit;
+  color: inherit;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 36px;
+}
+button { min-width: 40px; padding: 0 10px; touch-action: manipulation; }
+#tabs { max-width: 45vw; padding: 0 6px; }
+#status { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#zoom-level { min-width: 3.2em; text-align: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+#sink { flex: 1; min-width: 0; padding: 0 10px; font-size: 16px; }
+#sink:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+#stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
+#screen {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  outline: none;
+  transition: transform 120ms ease-out;
+}
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+  text-align: center;
+  color: var(--muted);
+}
+#overlay[hidden] { display: none; }
+#overlay[data-state="taken"] { cursor: pointer; color: var(--text); }
