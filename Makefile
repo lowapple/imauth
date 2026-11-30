@@ -28,7 +28,7 @@ test: test-chrome-runtime
 
 .PHONY: test-chrome-runtime
 test-chrome-runtime:
-	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m pytest -q scripts/chrome-runtime-test.py
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m pytest -q scripts/chrome-runtime-test.py scripts/chrome-viewer-test.py
 
 lint:
 	cargo clippy --workspace -- -D warnings

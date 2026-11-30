@@ -45,12 +45,6 @@ map \$viewer_query_authorized \$viewer_set_cookie {
   1 "imauth_viewer_token=\$arg_token; Path=/; HttpOnly; SameSite=Lax${viewer_cookie_secure}";
 }
 
-map "\$uri:\$arg_enable_webp" \$viewer_webp_redirect {
-  default 0;
-  "/:" 1;
-  "/index.html:" 1;
-}
-
 upstream viewer_backend {
   server ${UPSTREAM_HOST}:${UPSTREAM_PORT};
 }
@@ -62,7 +56,7 @@ server {
   access_log off;
 
   add_header Referrer-Policy "no-referrer" always;
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; font-src 'self' data:; worker-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" always;
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "DENY" always;
   add_header Cache-Control "no-store" always;
@@ -84,15 +78,11 @@ server {
 
   location / {
     if (\$viewer_query_authorized = 1) {
-      return 303 \$uri?enable_webp=0;
+      return 303 \$uri;
     }
 
     if (\$viewer_authorized = 0) {
       return 403;
-    }
-
-    if (\$viewer_webp_redirect = 1) {
-      return 303 \$uri?enable_webp=0;
     }
 
     proxy_pass http://viewer_backend\$uri;

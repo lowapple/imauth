@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>imauth 로그인</title>
+<link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+<header id="bar">
+  <button id="back" type="button" aria-label="뒤로">←</button>
+  <button id="reload" type="button" aria-label="새로고침">↻</button>
+  <select id="tabs" aria-label="탭" hidden></select>
+  <span id="status" role="status">연결 중</span>
+</header>
+<main id="stage">
+  <canvas id="screen" tabindex="-1"></canvas>
+  <div id="overlay"><p id="overlay-text">연결 중</p></div>
+</main>
+<footer id="keys">
+  <input id="sink" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="여기에 입력" aria-label="입력">
+  <button type="button" data-key="Backspace" aria-label="지우기">⌫</button>
+  <button type="button" data-key="Tab" aria-label="다음 칸">⇥</button>
+  <button type="button" data-key="Enter" aria-label="확인">↵</button>
+</footer>
+<script src="viewer.js"></script>
+</body>
+</html>
