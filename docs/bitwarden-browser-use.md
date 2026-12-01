@@ -57,9 +57,11 @@ CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
 [bitwarden.items]
 munpia = "00000000-0000-0000-0000-000000000001"
 instagram = "00000000-0000-0000-0000-000000000002"
+cineaste = "00000000-0000-0000-0000-000000000003"
+novelpia = "00000000-0000-0000-0000-000000000004"
 ```
 
-등록된 Munpia, Instagram, Threads 로그인에서 imauth가 해당 사이트의 로그인 폼을 인식하면 자동으로 입력한다. Munpia 비밀번호 변경 화면은 `다음에 변경하기`를 처리한다. TOTP 자동 입력은 등록된 항목에 OTP가 설정돼 있으면 시도한다. 같은 origin에서 `autocomplete="one-time-code"` 입력과 단일 제출 버튼이 있는 POST 폼을 인식하면, 필요한 시점에 `bw get totp`로 코드를 받아 한 번 제출한다. 잠긴 vault, 미지원 폼, CAPTCHA, 기타 확인 단계는 기존 viewer로 전달한다.
+등록된 Munpia, Instagram, Threads, Cineaste, Novelpia 로그인에서 imauth가 해당 사이트의 로그인 폼을 인식하면 자동으로 입력한다. Munpia 비밀번호 변경 화면은 `다음에 변경하기`를 처리한다. Cineaste는 로그인 폼이 Cloudflare Turnstile 봇 검사 뒤에 나타나므로, 폼이 나올 때까지 Turnstile 체크박스를 8초 간격으로 두 번까지 누르고 폼이 나오면 입력한다. "자동로그인" 칸은 `cineaste.js`가 켠다. 그림 퍼즐, reCAPTCHA, 두 번 눌러도 남는 봇 검사는 viewer로 넘긴다. Novelpia는 `#member_login_modal` 대화상자 안의 `#login_box` 폼(`email`, `wd`)이 열릴 때까지 기다렸다가 입력한다. 이메일 로그인은 늘 `AUTOLOGIN`을 발급한다. 자동 입력이 켜진 provider의 로그인 페이지에는 `submission.js`를 등록한다. imauth가 폼을 제출하면 그 다음 문서 하나에서만 `alert()`를 막고 문구를 기록하며, 세션 쿠키가 없으면 imauth는 이를 거절로 보고 viewer로 넘긴다. Novelpia는 로그인에 성공해도 환영 `alert()`를 띄우므로 세션 쿠키가 있으면 성공으로 본다. 그누보드(`login_check.php`)처럼 틀린 비밀번호를 `alert()`로 알리는 사이트에서 viewer 화면이 대화상자에 막히지 않게 하려는 것이다. 사용자가 직접 제출한 로그인은 원래 대화상자를 그대로 본다. TOTP 자동 입력은 등록된 항목에 OTP가 설정돼 있으면 시도한다. 같은 origin에서 `autocomplete="one-time-code"` 입력과 단일 제출 버튼이 있는 POST 폼을 인식하면, 필요한 시점에 `bw get totp`로 코드를 받아 한 번 제출한다. 잠긴 vault, 미지원 폼, CAPTCHA, 기타 확인 단계는 기존 viewer로 전달한다.
 
 Browser Use의 로컬 Browser Harness가 연결된 컨텍스트에서 다음처럼 호출할 수 있다. `open_viewer`는 인증된 사용자에게 접근 URL을 보여주는 애플리케이션 콜백이다.
 
