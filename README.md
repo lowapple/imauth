@@ -195,9 +195,9 @@ URL이 그대로 유지된다. 브라우저 프로세스나 타깃 자체가 사
 
 ```bash
 # 특정 릴리스 받기 (또는 :latest)
-docker pull ghcr.io/lowapple/imauth:0.10.0
-docker pull ghcr.io/lowapple/imauth-chrome:0.10.0
-docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.10.0
+docker pull ghcr.io/lowapple/imauth:0.11.0
+docker pull ghcr.io/lowapple/imauth-chrome:0.11.0
+docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.11.0
 ```
 
 로컬 이미지 빌드는 Makefile로 한다.
@@ -220,7 +220,7 @@ wheel은 proto stub을 다시 생성해 빌드한 뒤 GitHub Release마다 첨�
 
 ```bash
 # 태그와 버전은 Releases 페이지에 있는 것으로 바꾼다
-pip install https://github.com/lowapple/imauth/releases/download/v0.10.0/imauth-0.10.0-py3-none-any.whl
+pip install https://github.com/lowapple/imauth/releases/download/v0.11.0/imauth-0.11.0-py3-none-any.whl
 ```
 
 ```python
@@ -243,7 +243,7 @@ wheel에는 `imauth` 콘솔 스크립트가 들어 있어서, 아무것도 영�
 
 ```bash
 # uvx가 릴리스 wheel을 쓰게 한다. `imauth` 뒤에 오는 것은 모두 CLI 인자다
-WHL=https://github.com/lowapple/imauth/releases/download/v0.10.0/imauth-0.10.0-py3-none-any.whl
+WHL=https://github.com/lowapple/imauth/releases/download/v0.11.0/imauth-0.11.0-py3-none-any.whl
 
 export IMAUTH_URL=localhost:6100
 export IMAUTH_API_KEY=<key>
