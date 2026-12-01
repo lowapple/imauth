@@ -91,7 +91,7 @@ impl<T: EventMessage> Connection<T> {
         }
         if self.pending_flush.is_none() && !self.needs_flush {
             if let Some(cmd) = self.pending_commands.pop_front() {
-                tracing::trace!("Sending {:?}", cmd);
+                tracing::trace!("Sending CDP command");
                 let msg = serde_json::to_string(&cmd)?;
                 self.ws.start_send_unpin(msg.into())?;
                 self.pending_flush = Some(cmd);
@@ -132,13 +132,12 @@ impl<T: EventMessage + Unpin> Stream for Connection<T> {
             Some(Ok(WsMessage::Text(text))) => {
                 let ready = match serde_json::from_str::<Message<T>>(&text) {
                     Ok(msg) => {
-                        tracing::trace!("Received {:?}", msg);
+                        tracing::trace!("Received CDP message");
                         Ok(msg)
                     }
                     Err(err) => {
-                        let msg = text.as_str().to_string();
-                        tracing::debug!(target: "chromiumoxide::conn::raw_ws::parse_errors", msg, "Failed to parse raw WS message {}", err);
-                        Err(CdpError::InvalidMessage(text.as_str().to_string(), err))
+                        tracing::debug!(target: "chromiumoxide::conn::raw_ws::parse_errors", "Failed to parse CDP message");
+                        Err(CdpError::InvalidMessage("[redacted CDP message]".into(), err))
                     }
                 };
                 Poll::Ready(Some(ready))

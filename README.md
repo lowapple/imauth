@@ -73,6 +73,12 @@ gRPC API와 뷰어는 둘 다 `127.0.0.1`에만 공개하며, API 키, 뷰어 �
 | `IMAUTH_MAX_PENDING_LOGINS` | `8` | 설정된 CDP 엔드포인트 수를 넘어 추가로 받아들이는 로그인 수 |
 | `IMAUTH_SESSION_REFRESH_INTERVAL_SECS` | `21600` | 저장된 세션을 provider에 확인하는 주기 (`0`이면 끈다) |
 
+### Bitwarden과 Browser Use
+
+서버 설정에 플랫폼별 Bitwarden 항목 UUID를 등록하면 자동 로그인을 사용할 수 있다.
+인식 가능한 TOTP 폼에는 등록 항목의 현재 코드를 입력하고, 수동 인증은 viewer에서 진행한다.
+[Bitwarden과 Browser Use 설정](docs/bitwarden-browser-use.md)에서 서버 설정과 Python SDK 사용법을 확인할 수 있다.
+
 ### 브라우저 수명 주기와 로그인 한도
 
 Chrome 사이드카는 작은 CDP supervisor와 뷰어 서버만 띄운다. 첫 CDP 요청이

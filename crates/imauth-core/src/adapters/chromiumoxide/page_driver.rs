@@ -177,6 +177,24 @@ impl PageDriver for ChromiumOxidePageDriver {
         .map_err(|_| ImauthError::Browser("run_script timed out".into()))?
     }
 
+    async fn login_action(&self, expression: &str) -> Result<String> {
+        let failed = || ImauthError::Browser("Browser login action failed".into());
+        tokio::time::timeout(
+            SCRIPT_TIMEOUT,
+            run_while_connected(self.disconnected.clone(), async {
+                let guard = self.page.lock().await;
+                let page = guard.as_ref().ok_or_else(failed)?;
+                page.evaluate_expression(expression)
+                    .await
+                    .map_err(|_| failed())?
+                    .into_value()
+                    .map_err(|_| failed())
+            }),
+        )
+        .await
+        .map_err(|_| failed())?
+    }
+
     async fn content_html(&self) -> Result<String> {
         run_while_connected(self.disconnected.clone(), async {
             let guard = self.page.lock().await;

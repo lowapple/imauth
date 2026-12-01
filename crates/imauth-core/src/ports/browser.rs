@@ -84,6 +84,12 @@ pub trait PageDriver: Send + Sync {
     /// Evaluates a JavaScript expression in the page (for example to open a
     /// login dialog). The result is discarded.
     async fn run_script(&self, expression: &str) -> Result<()>;
+    /// Evaluate a login action and suppress browser error details containing the expression.
+    async fn login_action(&self, _expression: &str) -> Result<String> {
+        Err(crate::ImauthError::Browser(
+            "Login actions are unavailable".into(),
+        ))
+    }
     async fn close(&self) -> Result<()>;
 
     /// Starts enforcing `guard` on this page until it closes.

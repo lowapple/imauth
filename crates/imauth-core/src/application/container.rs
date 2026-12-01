@@ -90,7 +90,8 @@ impl AppContainer {
                 browser.clone(),
                 login_timeout,
             )
-            .with_browser_timeouts(preparation_timeout, page_timeout),
+            .with_browser_timeouts(preparation_timeout, page_timeout)
+            .with_bitwarden(config.bitwarden.clone()),
         );
         let get_cookies = Arc::new(GetCookiesUseCase::new(cookies.clone()));
         let update_cookies = Arc::new(UpdateCookiesUseCase::new(cookies.clone()));
