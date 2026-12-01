@@ -13,6 +13,7 @@ class Platform(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PLATFORM_NAVER: _ClassVar[Platform]
     PLATFORM_NOVELPIA: _ClassVar[Platform]
     PLATFORM_MUNPIA: _ClassVar[Platform]
+    PLATFORM_CINEASTE: _ClassVar[Platform]
 
 class AuthStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -29,6 +30,7 @@ PLATFORM_THREADS: Platform
 PLATFORM_NAVER: Platform
 PLATFORM_NOVELPIA: Platform
 PLATFORM_MUNPIA: Platform
+PLATFORM_CINEASTE: Platform
 AUTH_STATUS_UNSPECIFIED: AuthStatus
 AUTH_STATUS_IDLE: AuthStatus
 AUTH_STATUS_LOADING: AuthStatus

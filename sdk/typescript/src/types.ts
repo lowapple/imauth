@@ -5,6 +5,32 @@ export enum Platform {
   NAVER = 3,
   NOVELPIA = 4,
   MUNPIA = 5,
+  CINEASTE = 6,
+}
+
+export enum FetchStatus {
+  UNSPECIFIED = 0,
+  LOADING = 1,
+  /** Automatic clicks did not pass a bot check; pass it at `viewerUrl` and the
+   * same fetch continues. */
+  CHALLENGE_REQUIRED = 2,
+  COMPLETED = 3,
+}
+
+/** Progress or result of a browser fetch. Only a `COMPLETED` event carries the
+ * result: `html` and `title` for a page, `fileName` and `content` for an
+ * attachment. */
+export interface FetchEvent {
+  readonly status: FetchStatus;
+  readonly message: string;
+  readonly viewerUrl: string;
+  readonly finalUrl: string;
+  readonly httpStatus: number;
+  readonly contentType: string;
+  readonly title: string;
+  readonly html: string;
+  readonly fileName: string;
+  readonly content: Buffer;
 }
 
 export enum AuthStatus {

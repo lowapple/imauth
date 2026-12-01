@@ -1,11 +1,17 @@
 import * as grpc from "@grpc/grpc-js";
 import { createGrpcClients } from "./grpc_clients";
-import type { AuthGrpcClient, CredentialGrpcClient, SessionGrpcClient } from "./grpc_contracts";
+import type {
+  AuthGrpcClient,
+  BrowserGrpcClient,
+  CredentialGrpcClient,
+  SessionGrpcClient,
+} from "./grpc_contracts";
 import type {
   AuthEvent,
   Cookie,
   CredentialInfo,
   CredentialSaveResult,
+  FetchEvent,
   Platform,
   SessionValidation,
 } from "./types";
@@ -30,6 +36,7 @@ export class ImauthClient {
   private readonly authClient: AuthGrpcClient;
   private readonly sessionClient: SessionGrpcClient;
   private readonly credentialClient: CredentialGrpcClient;
+  private readonly browserClient: BrowserGrpcClient;
   private readonly apiKey?: string;
 
   constructor(serverAddress: string = "localhost:6100", options: ImauthClientOptions = {}) {
@@ -46,6 +53,7 @@ export class ImauthClient {
     this.authClient = clients.auth;
     this.sessionClient = clients.session;
     this.credentialClient = clients.credential;
+    this.browserClient = clients.browser;
   }
 
   /** Build per-call metadata including the bearer API key (if set). */
@@ -180,6 +188,29 @@ export class ImauthClient {
     });
   }
 
+  // --- browser fetch ------------------------------------------------------
+
+  /** Opens `url` in the signed-in imauth browser. The last event is
+   * `COMPLETED` with the page HTML; `CHALLENGE_REQUIRED` means a bot check
+   * waits at its `viewerUrl`. Only the platform's own hosts are allowed. */
+  fetchPage(platform: Platform, url: string): grpc.ClientReadableStream<FetchEvent> {
+    return this.browserClient.FetchPage({ platform, url }, this.buildMetadata());
+  }
+
+  /** Downloads an attachment in the signed-in imauth browser, opening
+   * `refererUrl` first when given. The last event is `COMPLETED` with
+   * `fileName` and `content`. */
+  fetchAttachment(
+    platform: Platform,
+    url: string,
+    refererUrl?: string,
+  ): grpc.ClientReadableStream<FetchEvent> {
+    return this.browserClient.FetchAttachment(
+      { platform, url, refererUrl: refererUrl ?? "" },
+      this.buildMetadata(),
+    );
+  }
+
   // --- credentials --------------------------------------------------------
 
   saveCredentials(
@@ -244,5 +275,6 @@ export class ImauthClient {
     this.authClient.close();
     this.sessionClient.close();
     this.credentialClient.close();
+    this.browserClient.close();
   }
 }

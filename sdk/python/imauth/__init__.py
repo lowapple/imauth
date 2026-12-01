@@ -8,13 +8,23 @@ from imauth.exceptions import (
     ImauthError,
     ImauthNotFoundError,
 )
-from imauth.models import AuthEvent, AuthStatus, Cookie, Platform, SessionValidation
+from imauth.models import (
+    AuthEvent,
+    AuthStatus,
+    Cookie,
+    FetchEvent,
+    FetchStatus,
+    Platform,
+    SessionValidation,
+)
 
 __all__ = [
     "AsyncImauthClient",
     "AuthEvent",
     "AuthStatus",
     "Cookie",
+    "FetchEvent",
+    "FetchStatus",
     "ImauthAuthError",
     "ImauthClient",
     "ImauthConnectionError",

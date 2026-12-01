@@ -86,7 +86,7 @@ Chrome을 띄우지 않고 supervisor만 확인한다. 마지막 CDP 연결이 �
 ### 세션을 로그인 상태로 유지하기
 
 - **로그인 유지 체크박스.** 로그인 페이지가 열리면 imauth는 Naver의
-  "로그인 상태 유지"를 켜고 Munpia의 "자동 로그인"은 켜진 채로 둔다. 그래서 두
+  "로그인 상태 유지"와 씨네스트(Cineaste)의 "자동로그인"을 켜고 Munpia의 "자동 로그인"은 켜진 채로 둔다. 그래서 두
   곳의 세션 쿠키는 브라우저가 닫힌 뒤에도 남는다. 이 설정이 없으면 Naver의
   `NID_AUT`/`NID_SES`는 브라우저 세션 쿠키가 되고, Naver는 머지않아 이 쿠키를
   받지 않는다. Novelpia는 이메일 로그인 때 항상 수명이 긴 `AUTOLOGIN`을
@@ -97,7 +97,10 @@ Chrome을 띄우지 않고 supervisor만 확인한다. 마지막 CDP 연결이 �
   Naver는 `nid.naver.com/user2/help/myInfo`를 요청한다(로그아웃 상태면 로그인
   페이지로 리디렉션된다). Munpia는 로그인 페이지를 요청한다(로그인 상태면
   `www.munpia.com`으로 리디렉션되고, 그 밖의 리디렉션은 판정할 수 없는 것으로 본다). Novelpia는 홈 페이지의 `const mem_no`를 읽는다
-  (0이면 비회원이다). 바뀌지 않은 세션에 내린 판정은 5분 동안 다시 쓴다.
+  (0이면 비회원이다). 씨네스트는 일반 HTTP 요청이 봇 검사(HTTP 403)에 막히므로
+  imauth 브라우저로 홈 페이지를 열어, 머리글에 `bbs/logout.php` 링크가 있으면
+  로그인, `bbs/login.php`만 있으면 로그아웃으로 본다(아래 브라우저로 받기와 같은
+  브라우저 자리와 한도를 쓴다). 바뀌지 않은 세션에 내린 판정은 5분 동안 다시 쓴다.
   provider에 닿지 못하거나 provider가 다른 형태로 응답하면 저장된 세션 쿠키를
   기준으로 판단하고, 이때 `ValidationResult.verified`는
   `false`다.
@@ -106,6 +109,50 @@ Chrome을 띄우지 않고 supervisor만 확인한다. 마지막 CDP 연결이 �
   응답에서 provider가 설정한 쿠키는 저장하므로, 재발급된 토큰과 더 늦어진 만료
   시각이 저장된 값을 대신한다. provider가 세션 쿠키를 만료시키면 그 세션은
   로그아웃 상태로 표시된다.
+
+### 로그인된 브라우저로 페이지와 첨부 받기
+
+쿠키를 꺼내 다른 HTTP 클라이언트로 보내면 봇 검사에 막히는 사이트를 위해,
+`BrowserService`가 imauth Chromium 안에서 직접 페이지를 열고 첨부를 받는다.
+
+- `FetchPage(platform, url)`는 페이지를 열어 최종 URL, HTTP 상태, 제목, HTML을
+  돌려준다. `FetchAttachment(platform, url, referer_url)`는 `referer_url`이 있으면
+  그 글을 먼저 열고, 그 글을 Referer로 첨부 링크를 열어 파일 이름
+  (`Content-Disposition` 또는 URL)과 바이트를 돌려준다. 파일은 Chromium의 CDP
+  `Fetch` 응답 가로채기로 읽으므로 브라우저 다운로드 폴더에 남지 않는다. 참조
+  페이지 자신이 파일로 답하면(다운로드 링크를 참조 페이지로 넘긴 경우) 기다리지
+  않고 바로 실패한다.
+- 두 RPC 모두 스트림이다. `LOADING`, 필요하면 `CHALLENGE_REQUIRED`(뷰어 URL 포함),
+  마지막에 `COMPLETED`가 온다. 실패는 gRPC 상태로 끝난다: 허용되지 않은 URL은
+  `INVALID_ARGUMENT`, 크기 상한과 대기 초과는 `RESOURCE_EXHAUSTED`, 파일 대신
+  페이지가 오거나 봇 검사가 풀리지 않으면 `FAILED_PRECONDITION`, 시간 상한은
+  `DEADLINE_EXCEEDED`.
+- **허용 도메인.** 씨네스트는 `cineaste.co.kr`, `www.cineaste.co.kr`, 네이버는
+  `blog.naver.com`, `m.blog.naver.com`, `download.blog.naver.com`만 연다(https,
+  기본 포트). 주 프레임이 다른 곳으로 가면(리디렉션 포함) 그 요청을 막고 실패한다.
+  다른 플랫폼은 이 RPC를 쓸 수 없다.
+- **한도.** 한 번에 하나만 실행하고, 뒤에서 기다리는 요청은 4개까지다. 페이지
+  다음에는 3초, 첨부 다음에는 15초를 쉬고 다음 요청을 시작한다. 로그인과 같은
+  브라우저 자리를 쓰므로 로그인 중이면 기다린다. 페이지는 8 MiB, 파일은 20 MiB까지,
+  사람 없이 진행하는 한 번의 로드는 90초까지다.
+- **봇 검사.** Cloudflare Turnstile(씨네스트 전체)과 Google reCAPTCHA v2
+  (씨네스트 첨부마다 뜨는 "자동수집방지")의 체크박스를 두 번까지 눌러 본다. 그림
+  퍼즐은 누르지 않는다. 그래도 남으면 `CHALLENGE_REQUIRED`로 뷰어 URL을 보내고,
+  사용자가 뷰어에서 통과할 때까지 `IMAUTH_LOGIN_TIMEOUT_SECS`만큼 기다린 뒤 같은
+  요청을 이어 간다. Turnstile 통과 기록(`g5_bot_ok` 쿠키)은 하루 동안 남고 브라우저를
+  다시 띄워도 유지된다.
+
+```bash
+imauth fetch-page --platform naver --url https://m.blog.naver.com/<id>/<글번호> --out post.html
+imauth fetch-attachment --platform cineaste \
+  --url 'https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=<글>&no=0&nonce=<값>' \
+  --referer 'https://cineaste.co.kr/bbs/board.php?bo_table=psd_caption&wr_id=<글>' --out-dir .
+```
+
+Python SDK는 `client.fetch_page()`, `client.fetch_attachment()`(이벤트 반복자),
+TypeScript SDK는 `fetchPage()`, `fetchAttachment()`(스트림)이고, 둘 다 수신 한도를
+32 MiB로 올린다. 네이버 첨부 링크(`download.blog.naver.com/open/...`)는 시간이 지나면
+403이 되므로 글을 받은 직후에 쓴다.
 
 ### 브라우저 뷰어
 
@@ -195,9 +242,9 @@ URL이 그대로 유지된다. 브라우저 프로세스나 타깃 자체가 사
 
 ```bash
 # 특정 릴리스 받기 (또는 :latest)
-docker pull ghcr.io/lowapple/imauth:0.11.0
-docker pull ghcr.io/lowapple/imauth-chrome:0.11.0
-docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.11.0
+docker pull ghcr.io/lowapple/imauth:0.12.0
+docker pull ghcr.io/lowapple/imauth-chrome:0.12.0
+docker pull ghcr.io/lowapple/imauth-chrome-proxy:0.12.0
 ```
 
 로컬 이미지 빌드는 Makefile로 한다.
@@ -220,7 +267,7 @@ wheel은 proto stub을 다시 생성해 빌드한 뒤 GitHub Release마다 첨�
 
 ```bash
 # 태그와 버전은 Releases 페이지에 있는 것으로 바꾼다
-pip install https://github.com/lowapple/imauth/releases/download/v0.11.0/imauth-0.11.0-py3-none-any.whl
+pip install https://github.com/lowapple/imauth/releases/download/v0.12.0/imauth-0.12.0-py3-none-any.whl
 ```
 
 ```python
@@ -243,7 +290,7 @@ wheel에는 `imauth` 콘솔 스크립트가 들어 있어서, 아무것도 영�
 
 ```bash
 # uvx가 릴리스 wheel을 쓰게 한다. `imauth` 뒤에 오는 것은 모두 CLI 인자다
-WHL=https://github.com/lowapple/imauth/releases/download/v0.11.0/imauth-0.11.0-py3-none-any.whl
+WHL=https://github.com/lowapple/imauth/releases/download/v0.12.0/imauth-0.12.0-py3-none-any.whl
 
 export IMAUTH_URL=localhost:6100
 export IMAUTH_API_KEY=<key>
@@ -251,6 +298,8 @@ export IMAUTH_API_KEY=<key>
 uvx --from "$WHL" imauth login --platform naver        # 로그인 이벤트 스트리밍 (JSON)
 uvx --from "$WHL" imauth validate --platform naver     # 로그인 상태면 exit 0, "verified"는 provider가 응답했는지 알려 준다
 uvx --from "$WHL" imauth connections                   # 모든 플랫폼의 상태
+uvx --from "$WHL" imauth fetch-page --platform naver --url <글 URL> --out post.html
+uvx --from "$WHL" imauth fetch-attachment --platform cineaste --url <첨부 URL> --referer <글 URL>
 uvx --from "$WHL" imauth --help                         # 전체 명령 목록
 ```
 

@@ -3,12 +3,31 @@ use chrono::Utc;
 
 const KEEP_SIGNED_IN_NAVER: &str = "(() => { const box = document.getElementById('loginStay'); if (!box) { return false; } if (!box.checked) { box.click(); } return box.checked; })()";
 const KEEP_SIGNED_IN_MUNPIA: &str = "(() => { const box = document.getElementById('isAutoLogin'); if (!box) { return false; } if (!box.checked) { box.click(); } return box.checked; })()";
+// Gnuboard's click handler asks confirm() before checking "자동로그인"; a
+// dialog would block the page, so the box is set directly.
+const KEEP_SIGNED_IN_CINEASTE: &str = "(() => { const box = document.getElementById('login_auto_login'); if (!box) { return false; } box.checked = true; return box.checked; })()";
+/// Gnuboard stores cookies under md5(name); this is md5("ck_auto"), the
+/// auto-login key issued only when "자동로그인" is on.
+const CINEASTE_AUTO_LOGIN_COOKIE: &str = "a3e94372a6379bc1ae3698dfdf38595b";
+/// md5("ck_mb_id"): the member ID Gnuboard stores next to the auto-login key.
+const CINEASTE_ACCOUNT_COOKIE: &str = "6e1280981e1dfd9169c5dea9c28ff2e3";
 
 /// A provider request used to check a stored session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionProbe {
     pub url: &'static str,
     pub check: SessionCheck,
+    pub via: ProbeVia,
+}
+
+/// How the probe request is made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProbeVia {
+    /// One plain HTTP request with the stored cookies.
+    Http,
+    /// The imauth browser opens the page with its own profile, for sites a
+    /// plain request cannot pass (bot checks).
+    Browser,
 }
 
 /// How a probe answer shows whether the session is signed in.
@@ -22,6 +41,12 @@ pub enum SessionCheck {
     LoginPageRedirectsAway { signed_in_prefix: &'static str },
     /// The 2xx page declares the member number after `prefix`; 0 means guest.
     MemberNumber { prefix: &'static str },
+    /// The 2xx page links to `signed_in` (a logout link) for members and to
+    /// `signed_out` (a login link) for guests.
+    PageMarkers {
+        signed_in: &'static str,
+        signed_out: &'static str,
+    },
 }
 
 /// What the provider said about a stored session.
@@ -82,6 +107,20 @@ impl SessionCheck {
                     Err(_) => unknown(answer),
                 }
             }
+            SessionCheck::PageMarkers {
+                signed_in,
+                signed_out,
+            } => {
+                if !ok {
+                    unknown(answer)
+                } else if answer.body.contains(signed_in) {
+                    SessionVerdict::SignedIn
+                } else if answer.body.contains(signed_out) {
+                    SessionVerdict::SignedOut
+                } else {
+                    unknown(answer)
+                }
+            }
         }
     }
 }
@@ -98,6 +137,19 @@ fn unknown(answer: &ProbeAnswer) -> SessionVerdict {
     })
 }
 
+/// Whether `url` is plain https on one of `hosts` (exact host match, default
+/// port, no credentials).
+pub fn url_in_hosts(hosts: &[&str], url: &url::Url) -> bool {
+    url.scheme() == "https"
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.host_str().is_some_and(|host| {
+            let host = host.to_ascii_lowercase();
+            hosts.iter().any(|allowed| *allowed == host)
+        })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Platform {
     Instagram,
@@ -105,6 +157,7 @@ pub enum Platform {
     Naver,
     Novelpia,
     Munpia,
+    Cineaste,
 }
 
 impl Platform {
@@ -114,6 +167,7 @@ impl Platform {
         Platform::Naver,
         Platform::Novelpia,
         Platform::Munpia,
+        Platform::Cineaste,
     ];
 
     #[allow(clippy::should_implement_trait)]
@@ -124,6 +178,7 @@ impl Platform {
             "naver" => Some(Platform::Naver),
             "novelpia" => Some(Platform::Novelpia),
             "munpia" => Some(Platform::Munpia),
+            "cineaste" => Some(Platform::Cineaste),
             _ => None,
         }
     }
@@ -135,6 +190,7 @@ impl Platform {
             Platform::Naver => "naver",
             Platform::Novelpia => "novelpia",
             Platform::Munpia => "munpia",
+            Platform::Cineaste => "cineaste",
         }
     }
 
@@ -144,6 +200,7 @@ impl Platform {
             Platform::Naver => "https://nid.naver.com/nidlogin.login",
             Platform::Novelpia => "https://novelpia.com/login/",
             Platform::Munpia => "https://nssl.munpia.com/login",
+            Platform::Cineaste => "https://cineaste.co.kr/bbs/login.php",
         }
     }
 
@@ -166,6 +223,9 @@ impl Platform {
             Platform::Naver => Some(KEEP_SIGNED_IN_NAVER),
             // "자동 로그인" is on by default; keep it on.
             Platform::Munpia => Some(KEEP_SIGNED_IN_MUNPIA),
+            // "자동로그인" is off by default; without it Gnuboard keeps the
+            // login only in the PHP session, which ends with the browser.
+            Platform::Cineaste => Some(KEEP_SIGNED_IN_CINEASTE),
             // Instagram's session cookie is long-lived without a choice.
             Platform::Instagram | Platform::Threads => None,
         }
@@ -181,6 +241,7 @@ impl Platform {
                 check: SessionCheck::PageRequiresLogin {
                     login_marker: "/accounts/login",
                 },
+                via: ProbeVia::Http,
             },
             // Signed-out requests redirect to nidlogin.login?mode=form and
             // expire NID_AUT/NID_SES.
@@ -189,6 +250,7 @@ impl Platform {
                 check: SessionCheck::PageRequiresLogin {
                     login_marker: "nidlogin.login",
                 },
+                via: ProbeVia::Http,
             },
             // Every page renders for guests; the page script declares
             // `const mem_no = 0` for them and the member number otherwise.
@@ -197,6 +259,7 @@ impl Platform {
                 check: SessionCheck::MemberNumber {
                     prefix: "const mem_no = ",
                 },
+                via: ProbeVia::Http,
             },
             // The login page shows the form to guests and redirects members to
             // www.munpia.com, reissuing TOKEN on the way.
@@ -205,6 +268,18 @@ impl Platform {
                 check: SessionCheck::LoginPageRedirectsAway {
                     signed_in_prefix: "https://www.munpia.com/",
                 },
+                via: ProbeVia::Http,
+            },
+            // Plain requests get the Turnstile bot check (HTTP 403), so the
+            // browser opens the home page; its header links to logout.php for
+            // members and to login.php for guests.
+            Platform::Cineaste => SessionProbe {
+                url: "https://cineaste.co.kr/",
+                check: SessionCheck::PageMarkers {
+                    signed_in: "/bbs/logout.php",
+                    signed_out: "/bbs/login.php",
+                },
+                via: ProbeVia::Browser,
             },
         }
     }
@@ -217,6 +292,7 @@ impl Platform {
             Platform::Naver => &[".naver.com", ".nid.naver.com"],
             Platform::Novelpia => &[".novelpia.com"],
             Platform::Munpia => &[".munpia.com"],
+            Platform::Cineaste => &[".cineaste.co.kr"],
         }
     }
 
@@ -226,7 +302,46 @@ impl Platform {
             Platform::Naver => "NID_AUT",
             Platform::Novelpia => "AUTOLOGIN",
             Platform::Munpia => "TOKEN",
+            Platform::Cineaste => CINEASTE_AUTO_LOGIN_COOKIE,
         }
+    }
+
+    /// Cookie that names the signed-in account, for platforms whose session
+    /// is checked in the shared browser: the browser's cookies are kept only
+    /// when this cookie matches the stored session's.
+    pub fn account_cookie_name(&self) -> Option<&'static str> {
+        match self {
+            Platform::Cineaste => Some(CINEASTE_ACCOUNT_COOKIE),
+            _ => None,
+        }
+    }
+
+    /// Hosts the browser fetch may open for this platform (exact match, https
+    /// only). Empty means the platform has no browser fetch.
+    pub fn browser_fetch_hosts(&self) -> &'static [&'static str] {
+        match self {
+            Platform::Cineaste => &["cineaste.co.kr", "www.cineaste.co.kr"],
+            // Blog posts, their mobile pages, and attachment downloads.
+            Platform::Naver => &[
+                "blog.naver.com",
+                "m.blog.naver.com",
+                "download.blog.naver.com",
+            ],
+            Platform::Instagram | Platform::Threads | Platform::Novelpia | Platform::Munpia => &[],
+        }
+    }
+
+    /// Whether the browser fetch may open `url` for this platform.
+    pub fn allows_browser_fetch(&self, url: &url::Url) -> bool {
+        url_in_hosts(self.browser_fetch_hosts(), url)
+    }
+
+    /// The platform whose browser fetch hosts include `url`'s host.
+    pub fn for_browser_fetch(url: &url::Url) -> Option<Platform> {
+        Platform::ALL
+            .iter()
+            .copied()
+            .find(|platform| platform.allows_browser_fetch(url))
     }
 
     fn cookie_matches_domain(&self, cookie: &Cookie) -> bool {

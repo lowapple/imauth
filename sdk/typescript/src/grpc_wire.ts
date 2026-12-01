@@ -5,9 +5,15 @@ import type {
   Cookie,
   CredentialInfo,
   CredentialSaveResult,
+  FetchEvent,
+  FetchStatus,
   Platform,
 } from "./types";
-import { AuthStatus as AuthStatusValue, Platform as PlatformValue } from "./types";
+import {
+  AuthStatus as AuthStatusValue,
+  FetchStatus as FetchStatusValue,
+  Platform as PlatformValue,
+} from "./types";
 
 export function responseDeserializer<Response>(
   method: MethodDefinition<object, object>,
@@ -118,9 +124,68 @@ function readPlatform(record: Readonly<Record<string, unknown>>, field: string):
       return PlatformValue.NOVELPIA;
     case PlatformValue.MUNPIA:
       return PlatformValue.MUNPIA;
+    case PlatformValue.CINEASTE:
+      return PlatformValue.CINEASTE;
     default:
       throw new GrpcResponseError(field);
   }
+}
+
+function readFetchStatus(record: Readonly<Record<string, unknown>>, field: string): FetchStatus {
+  const value = readNumber(record, field);
+  switch (value) {
+    case FetchStatusValue.UNSPECIFIED:
+      return FetchStatusValue.UNSPECIFIED;
+    case FetchStatusValue.LOADING:
+      return FetchStatusValue.LOADING;
+    case FetchStatusValue.CHALLENGE_REQUIRED:
+      return FetchStatusValue.CHALLENGE_REQUIRED;
+    case FetchStatusValue.COMPLETED:
+      return FetchStatusValue.COMPLETED;
+    default:
+      throw new GrpcResponseError(field);
+  }
+}
+
+function readBytes(record: Readonly<Record<string, unknown>>, field: string): Buffer {
+  const value = record[field];
+  if (!Buffer.isBuffer(value)) {
+    throw new GrpcResponseError(field);
+  }
+  return value;
+}
+
+export function parseFetchPageResponse(value: unknown): FetchEvent {
+  const record = readRecord(value, "FetchPageResponse");
+  const html = readString(record, "html");
+  return {
+    status: readFetchStatus(record, "status"),
+    message: readString(record, "message"),
+    viewerUrl: readString(record, "viewerUrl"),
+    finalUrl: readString(record, "finalUrl"),
+    httpStatus: readNumber(record, "httpStatus"),
+    contentType: html === "" ? "" : "text/html",
+    title: readString(record, "title"),
+    html,
+    fileName: "",
+    content: Buffer.alloc(0),
+  };
+}
+
+export function parseFetchAttachmentResponse(value: unknown): FetchEvent {
+  const record = readRecord(value, "FetchAttachmentResponse");
+  return {
+    status: readFetchStatus(record, "status"),
+    message: readString(record, "message"),
+    viewerUrl: readString(record, "viewerUrl"),
+    finalUrl: readString(record, "finalUrl"),
+    httpStatus: readNumber(record, "httpStatus"),
+    contentType: readString(record, "contentType"),
+    title: "",
+    html: "",
+    fileName: readString(record, "fileName"),
+    content: readBytes(record, "content"),
+  };
 }
 
 function readCookie(value: unknown): Cookie {

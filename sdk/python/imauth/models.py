@@ -11,6 +11,7 @@ class Platform(str, Enum):
     NAVER = "naver"
     NOVELPIA = "novelpia"
     MUNPIA = "munpia"
+    CINEASTE = "cineaste"
 
 
 class AuthStatus(str, Enum):
@@ -40,6 +41,33 @@ class AuthEvent(BaseModel):
     input_type: str = ""
     cookies: list[Cookie] = Field(default_factory=list)
     viewer_url: str = ""
+
+
+class FetchStatus(str, Enum):
+    LOADING = "loading"
+    # Automatic clicks did not pass a bot check; pass it at ``viewer_url`` and
+    # the same fetch continues.
+    CHALLENGE_REQUIRED = "challenge_required"
+    COMPLETED = "completed"
+
+
+class FetchEvent(BaseModel):
+    """Progress or result of a browser fetch.
+
+    Only a ``COMPLETED`` event carries the result: ``html`` and ``title`` for
+    a page, ``file_name`` and ``content`` for an attachment.
+    """
+
+    status: FetchStatus
+    message: str = ""
+    viewer_url: str = ""
+    final_url: str = ""
+    http_status: int = 0
+    content_type: str = ""
+    title: str = ""
+    html: str = ""
+    file_name: str = ""
+    content: bytes = b""
 
 
 class CredentialInfo(BaseModel):

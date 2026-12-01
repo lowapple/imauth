@@ -73,6 +73,31 @@ pub(crate) enum Commands {
         #[command(subcommand)]
         action: CredentialAction,
     },
+    #[command(about = "Open a page in the signed-in imauth browser and print or save its HTML")]
+    FetchPage {
+        #[arg(short, long)]
+        platform: String,
+        #[arg(short, long)]
+        url: String,
+        #[arg(short, long, help = "Write the HTML to this file instead of stdout")]
+        out: Option<PathBuf>,
+    },
+    #[command(about = "Download an attachment through the signed-in imauth browser")]
+    FetchAttachment {
+        #[arg(short, long)]
+        platform: String,
+        #[arg(short, long)]
+        url: String,
+        #[arg(short, long, help = "Page that links to the attachment; opened first")]
+        referer: Option<String>,
+        #[arg(
+            short,
+            long,
+            default_value = ".",
+            help = "Directory for the file (named by the server)"
+        )]
+        out_dir: PathBuf,
+    },
     #[command(about = "Record a browser session for provider onboarding")]
     Provider {
         #[command(subcommand)]
@@ -145,8 +170,9 @@ pub(crate) fn platform_to_proto(platform: &str) -> Result<i32, String> {
         "naver" => Ok(ProtoPlatform::Naver as i32),
         "novelpia" => Ok(ProtoPlatform::Novelpia as i32),
         "munpia" => Ok(ProtoPlatform::Munpia as i32),
+        "cineaste" => Ok(ProtoPlatform::Cineaste as i32),
         other => Err(format!(
-            "Unknown platform '{other}'. Expected one of: instagram, threads, naver, novelpia, munpia"
+            "Unknown platform '{other}'. Expected one of: instagram, threads, naver, novelpia, munpia, cineaste"
         )),
     }
 }

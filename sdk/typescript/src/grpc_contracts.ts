@@ -1,5 +1,12 @@
 import type * as grpc from "@grpc/grpc-js";
-import type { AuthEvent, Cookie, CredentialInfo, CredentialSaveResult, Platform } from "./types";
+import type {
+  AuthEvent,
+  Cookie,
+  CredentialInfo,
+  CredentialSaveResult,
+  FetchEvent,
+  Platform,
+} from "./types";
 import type {
   AuthStatusResponseWire,
   ConnectionStatusWire,
@@ -25,6 +32,12 @@ export type UpdateCookiesRequest = {
   readonly cookies: readonly Cookie[];
 };
 export type PlatformRequest = { readonly platform: Platform };
+export type FetchPageRequest = { readonly platform: Platform; readonly url: string };
+export type FetchAttachmentRequest = {
+  readonly platform: Platform;
+  readonly url: string;
+  readonly refererUrl: string;
+};
 export type SaveCredentialsRequest = {
   readonly platform: Platform;
   readonly username: string;
@@ -91,8 +104,21 @@ export interface CredentialGrpcClient {
   close(): void;
 }
 
+export interface BrowserGrpcClient {
+  FetchPage(
+    request: FetchPageRequest,
+    metadata: grpc.Metadata,
+  ): grpc.ClientReadableStream<FetchEvent>;
+  FetchAttachment(
+    request: FetchAttachmentRequest,
+    metadata: grpc.Metadata,
+  ): grpc.ClientReadableStream<FetchEvent>;
+  close(): void;
+}
+
 export interface GrpcClients {
   readonly auth: AuthGrpcClient;
   readonly session: SessionGrpcClient;
   readonly credential: CredentialGrpcClient;
+  readonly browser: BrowserGrpcClient;
 }

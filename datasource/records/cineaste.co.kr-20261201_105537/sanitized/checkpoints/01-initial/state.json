@@ -1,0 +1,20 @@
+{
+  "url": "https://cineaste.co.kr/bbs/login.php",
+  "title": "봇 검사 중입니다",
+  "cookies": [
+    {
+      "name": "PHPSESSID",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    }
+  ],
+  "storage": {
+    "localStorage": {},
+    "sessionStorage": "[REDACTED]"
+  }
+}

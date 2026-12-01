@@ -3,12 +3,15 @@
 use clap::Parser;
 use imauth_core::AppContainer;
 use imauth_proto::generated::v1::{
-    auth_service_server::AuthServiceServer, credential_service_server::CredentialServiceServer,
+    auth_service_server::AuthServiceServer, browser_service_server::BrowserServiceServer,
+    credential_service_server::CredentialServiceServer,
     session_service_server::SessionServiceServer,
 };
 use imauth_server::auth::{auth_interceptor, normalize_api_key};
 use imauth_server::cli::{Cli, Commands};
-use imauth_server::grpc::{AuthGrpcService, CredentialGrpcService, SessionGrpcService};
+use imauth_server::grpc::{
+    AuthGrpcService, BrowserGrpcService, CredentialGrpcService, SessionGrpcService,
+};
 use std::net::{AddrParseError, SocketAddr};
 use std::path::Path;
 use std::sync::Arc;
@@ -157,6 +160,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 CredentialGrpcService::new(container.clone()),
                 auth_interceptor(key.clone()),
             );
+            let browser_service = BrowserServiceServer::with_interceptor(
+                BrowserGrpcService::new(container.clone()),
+                auth_interceptor(key.clone()),
+            );
 
             // Health check
             let (mut health_reporter, health_service) = tonic_health::server::health_reporter();
@@ -168,6 +175,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .await;
             health_reporter
                 .set_serving::<CredentialServiceServer<CredentialGrpcService>>()
+                .await;
+            health_reporter
+                .set_serving::<BrowserServiceServer<BrowserGrpcService>>()
                 .await;
 
             // Wait for SIGTERM/SIGINT and finish in-flight streams instead of
@@ -190,6 +200,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .add_service(auth_service)
                 .add_service(session_service)
                 .add_service(credential_service)
+                .add_service(browser_service)
                 .add_service(health_service)
                 .serve_with_shutdown(addr, shutdown)
                 .await?;

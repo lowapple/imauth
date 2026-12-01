@@ -1,5 +1,6 @@
+use crate::adapters::chromiumoxide::fetch_guard::{self, GuardTask};
 use crate::domain::session::Cookie;
-use crate::ports::browser::PageDriver;
+use crate::ports::browser::{CapturedFile, FetchGuard, PageDriver, PageState};
 use crate::ImauthError;
 use crate::Result;
 use async_trait::async_trait;
@@ -11,10 +12,13 @@ use tokio::sync::watch;
 const COOKIE_READ_TIMEOUT: Duration = Duration::from_secs(10);
 const PAGE_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(5);
+const NAVIGATION_START_TIMEOUT: Duration = Duration::from_secs(15);
+const CLICK_STEP_DELAY: Duration = Duration::from_millis(80);
 
 pub struct ChromiumOxidePageDriver {
     page: tokio::sync::Mutex<Option<Page>>,
     disconnected: watch::Receiver<bool>,
+    guard: std::sync::Mutex<Option<GuardTask>>,
 }
 
 async fn run_while_connected<T>(
@@ -38,8 +42,40 @@ impl ChromiumOxidePageDriver {
         Self {
             page: tokio::sync::Mutex::new(Some(page)),
             disconnected,
+            guard: std::sync::Mutex::new(None),
         }
     }
+
+    async fn live_page(&self, operation: &str) -> Result<Page> {
+        self.page
+            .lock()
+            .await
+            .as_ref()
+            .cloned()
+            .ok_or_else(|| ImauthError::Browser(format!("{operation}: page already closed")))
+    }
+
+    fn guard_shared(&self) -> Result<std::sync::Arc<std::sync::Mutex<fetch_guard::GuardShared>>> {
+        self.guard
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .map(|task| task.shared.clone())
+            .ok_or_else(|| ImauthError::Browser("page has no fetch guard".into()))
+    }
+}
+
+/// Wraps an expression so its value comes back as JSON text (`null` for
+/// `undefined`).
+fn json_expression(expression: &str) -> String {
+    format!("(() => {{ const value = ({expression}); return JSON.stringify(value === undefined ? null : value); }})()")
+}
+
+#[derive(serde::Deserialize)]
+struct DocumentState {
+    url: String,
+    title: String,
+    ready: bool,
 }
 
 #[async_trait]
@@ -156,7 +192,160 @@ impl PageDriver for ChromiumOxidePageDriver {
         .await
     }
 
+    async fn guard(&self, guard: FetchGuard) -> Result<()> {
+        let page = self.live_page("guard").await?;
+        let task = tokio::time::timeout(
+            SCRIPT_TIMEOUT,
+            run_while_connected(
+                self.disconnected.clone(),
+                fetch_guard::install(&page, guard),
+            ),
+        )
+        .await
+        .map_err(|_| ImauthError::Browser("fetch guard setup timed out".into()))??;
+        *self
+            .guard
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(task);
+        Ok(())
+    }
+
+    async fn start_navigation(&self, url: &str, referrer: Option<String>) -> Result<()> {
+        use chromiumoxide::cdp::browser_protocol::page::NavigateParams;
+        let page = self.live_page("start_navigation").await?;
+        let shared = self.guard_shared().ok();
+        if let Some(shared) = &shared {
+            let mut shared = fetch_guard::lock(shared);
+            shared.http_status = None;
+            shared.navigation_pending = true;
+            shared.navigation_error = None;
+            // Whatever the previous navigation captured, blocked, or asked
+            // belongs to it; this one starts from a clean slate (a file the
+            // previous load left must not answer this one).
+            shared.file = None;
+            shared.blocked_url = None;
+            shared.dialog = None;
+        }
+        let mut params = NavigateParams::new(url);
+        params.referrer = referrer;
+        // Page.navigate answers once the navigation commits or fails; a file
+        // the guard captured fails it on purpose, so its error is not fatal.
+        let response = tokio::time::timeout(
+            NAVIGATION_START_TIMEOUT,
+            run_while_connected(self.disconnected.clone(), async {
+                page.execute(params)
+                    .await
+                    .map_err(|e| ImauthError::Browser(format!("Navigation failed: {e}")))
+            }),
+        )
+        .await;
+        match response {
+            Ok(Ok(response)) => {
+                if let Some(error) = response.result.error_text.as_deref() {
+                    tracing::debug!(%error, "navigation did not commit");
+                    // The guard aborts a captured file on purpose; any other
+                    // error means the navigation produced nothing.
+                    if let Some(shared) = &shared {
+                        let mut shared = fetch_guard::lock(shared);
+                        if shared.file.is_none() && shared.blocked_url.is_none() {
+                            shared.navigation_pending = false;
+                            shared.navigation_error = Some(error.to_string());
+                        }
+                    }
+                }
+                Ok(())
+            }
+            Ok(Err(error)) => {
+                if let Some(shared) = &shared {
+                    fetch_guard::lock(shared).navigation_pending = false;
+                }
+                Err(error)
+            }
+            // A slow server leaves the navigation pending; state() follows it.
+            Err(_) => Ok(()),
+        }
+    }
+
+    async fn state(&self) -> Result<PageState> {
+        let json = self
+            .evaluate_json(
+                "({ url: location.href, title: document.title, ready: document.readyState === 'complete' })",
+            )
+            .await?;
+        let document: DocumentState = serde_json::from_str(&json)
+            .map_err(|e| ImauthError::Browser(format!("page state parse failed: {e}")))?;
+        let shared = self.guard_shared()?;
+        let shared = fetch_guard::lock(&shared);
+        Ok(PageState {
+            url: document.url,
+            title: document.title,
+            ready: document.ready,
+            http_status: shared.http_status,
+            blocked_url: shared.blocked_url.clone(),
+            dialog: shared.dialog.clone(),
+            navigation_pending: shared.navigation_pending,
+            navigation_error: shared.navigation_error.clone(),
+        })
+    }
+
+    async fn take_file(&self) -> Result<Option<CapturedFile>> {
+        let shared = self.guard_shared()?;
+        let file = fetch_guard::lock(&shared).file.take();
+        file.transpose()
+    }
+
+    async fn evaluate_json(&self, expression: &str) -> Result<String> {
+        let page = self.live_page("evaluate_json").await?;
+        let expression = json_expression(expression);
+        tokio::time::timeout(
+            SCRIPT_TIMEOUT,
+            run_while_connected(self.disconnected.clone(), async {
+                page.evaluate(expression.as_str())
+                    .await
+                    .map_err(|e| ImauthError::Browser(format!("evaluate failed: {e}")))?
+                    .into_value::<String>()
+                    .map_err(|e| ImauthError::Browser(format!("evaluate result parse failed: {e}")))
+            }),
+        )
+        .await
+        .map_err(|_| ImauthError::Browser("evaluate timed out".into()))?
+    }
+
+    async fn click_at(&self, x: f64, y: f64) -> Result<()> {
+        use chromiumoxide::cdp::browser_protocol::input::{
+            DispatchMouseEventParams, DispatchMouseEventType, MouseButton,
+        };
+        let page = self.live_page("click_at").await?;
+        let event = |kind: DispatchMouseEventType| {
+            let moved = kind == DispatchMouseEventType::MouseMoved;
+            let mut params = DispatchMouseEventParams::new(kind, x, y);
+            if !moved {
+                params.button = Some(MouseButton::Left);
+                params.click_count = Some(1);
+            }
+            params
+        };
+        run_while_connected(self.disconnected.clone(), async {
+            for kind in [
+                DispatchMouseEventType::MouseMoved,
+                DispatchMouseEventType::MousePressed,
+                DispatchMouseEventType::MouseReleased,
+            ] {
+                page.execute(event(kind))
+                    .await
+                    .map_err(|e| ImauthError::Browser(format!("click failed: {e}")))?;
+                tokio::time::sleep(CLICK_STEP_DELAY).await;
+            }
+            Ok(())
+        })
+        .await
+    }
+
     async fn close(&self) -> Result<()> {
+        self.guard
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
         tokio::time::timeout(PAGE_CLOSE_TIMEOUT, async {
             let mut guard = self.page.lock().await;
             if let Some(page) = guard.take() {

@@ -1416,7 +1416,7 @@ dependencies = [
 
 [[package]]
 name = "imauth-cli"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "clap",
  "dotenvy",
@@ -1429,7 +1429,7 @@ dependencies = [
 
 [[package]]
 name = "imauth-core"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "aes-gcm",
  "async-trait",
@@ -1439,9 +1439,11 @@ dependencies = [
  "dirs",
  "futures",
  "mockall",
+ "percent-encoding",
  "rand 0.8.6",
  "reqwest",
  "serde",
+ "serde_json",
  "sqlx",
  "tempfile",
  "thiserror 2.0.18",
@@ -1454,7 +1456,7 @@ dependencies = [
 
 [[package]]
 name = "imauth-proto"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "prost",
  "tonic",
@@ -1463,7 +1465,7 @@ dependencies = [
 
 [[package]]
 name = "imauth-server"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "async-trait",
  "chrono",

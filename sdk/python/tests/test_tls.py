@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, patch
 from imauth import __main__ as cli
 from imauth import async_client as async_client_module
 from imauth import client as client_module
+from imauth._converters import CHANNEL_OPTIONS
 from imauth.async_client import AsyncImauthClient
 from imauth.client import ImauthClient
 
@@ -25,7 +26,7 @@ def test_sync_client_uses_insecure_channel_by_default() -> None:
 
     # Then: the backwards-compatible insecure channel is used.
     assert client._channel is channel
-    insecure.assert_called_once_with("test:1234")
+    insecure.assert_called_once_with("test:1234", options=CHANNEL_OPTIONS)
 
 
 def test_sync_client_uses_tls_ca_and_server_name() -> None:
@@ -59,7 +60,10 @@ def test_sync_client_uses_tls_ca_and_server_name() -> None:
     secure.assert_called_once_with(
         "test:1234",
         credentials,
-        options=(("grpc.ssl_target_name_override", "auth.example.test"),),
+        options=(
+            *CHANNEL_OPTIONS,
+            ("grpc.ssl_target_name_override", "auth.example.test"),
+        ),
     )
 
 
@@ -75,7 +79,7 @@ def test_async_client_uses_insecure_channel_by_default() -> None:
 
     # Then: the backwards-compatible insecure channel is used.
     assert client._channel is channel
-    insecure.assert_called_once_with("test:1234")
+    insecure.assert_called_once_with("test:1234", options=CHANNEL_OPTIONS)
 
 
 def test_async_client_uses_tls_ca_and_server_name() -> None:
@@ -107,7 +111,10 @@ def test_async_client_uses_tls_ca_and_server_name() -> None:
     secure.assert_called_once_with(
         "test:1234",
         credentials,
-        options=(("grpc.ssl_target_name_override", "auth.example.test"),),
+        options=(
+            *CHANNEL_OPTIONS,
+            ("grpc.ssl_target_name_override", "auth.example.test"),
+        ),
     )
 
 

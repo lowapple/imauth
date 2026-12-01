@@ -8,6 +8,7 @@ enum Platform {
   PLATFORM_NAVER = 3;
   PLATFORM_NOVELPIA = 4;
   PLATFORM_MUNPIA = 5;
+  PLATFORM_CINEASTE = 6;
 }
 
 enum AuthStatus {

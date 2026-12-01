@@ -9,6 +9,7 @@ fn main() {
         "imauth/v1/auth.proto",
         "imauth/v1/session.proto",
         "imauth/v1/credential.proto",
+        "imauth/v1/browser.proto",
     ];
 
     // Verify all proto files exist before attempting compilation

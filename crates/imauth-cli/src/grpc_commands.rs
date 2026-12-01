@@ -2,11 +2,17 @@ use crate::cli_support::{
     connect_channel, platform_to_proto, resolve_password, with_api_key, Commands, CredentialAction,
 };
 use imauth_proto::generated::v1::{
-    auth_service_client::AuthServiceClient, credential_service_client::CredentialServiceClient,
+    auth_service_client::AuthServiceClient, browser_service_client::BrowserServiceClient,
+    credential_service_client::CredentialServiceClient,
     session_service_client::SessionServiceClient, AuthStatus, CancelRequest,
-    DeleteCredentialRequest, Empty, ExportRequest, GetCookiesRequest, GetCredentialRequest,
+    DeleteCredentialRequest, Empty, ExportRequest, FetchAttachmentRequest, FetchAttachmentResponse,
+    FetchPageRequest, FetchPageResponse, FetchStatus, GetCookiesRequest, GetCredentialRequest,
     LoginRequest, SaveCredentialRequest, StatusRequest, ValidateRequest, ValidationResult,
 };
+
+/// Attachments are capped at 20 MiB on the server; leave room for the rest of
+/// the message.
+const MAX_FETCH_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
@@ -177,9 +183,102 @@ pub(crate) async fn run(
                 }
             }
         }
+        Commands::FetchPage { platform, url, out } => {
+            let mut client = BrowserServiceClient::new(channel)
+                .max_decoding_message_size(MAX_FETCH_MESSAGE_BYTES);
+            let request = with_api_key(
+                tonic::Request::new(FetchPageRequest {
+                    platform: platform_to_proto(&platform)?,
+                    url,
+                }),
+                &api_key,
+            )?;
+            let mut stream = client.fetch_page(request).await?.into_inner();
+            let page = completed(&mut stream).await?;
+            eprintln!(
+                "{} (HTTP {}) {}",
+                page.title, page.http_status, page.final_url
+            );
+            match out {
+                Some(path) => std::fs::write(&path, page.html.as_bytes())?,
+                None => println!("{}", page.html),
+            }
+        }
+        Commands::FetchAttachment {
+            platform,
+            url,
+            referer,
+            out_dir,
+        } => {
+            let mut client = BrowserServiceClient::new(channel)
+                .max_decoding_message_size(MAX_FETCH_MESSAGE_BYTES);
+            let request = with_api_key(
+                tonic::Request::new(FetchAttachmentRequest {
+                    platform: platform_to_proto(&platform)?,
+                    url,
+                    referer_url: referer.unwrap_or_default(),
+                }),
+                &api_key,
+            )?;
+            let mut stream = client.fetch_attachment(request).await?.into_inner();
+            let file = completed(&mut stream).await?;
+            let path = out_dir.join(local_file_name(&file.file_name)?);
+            std::fs::write(&path, &file.content)?;
+            println!(
+                "{} ({} bytes, {})",
+                path.display(),
+                file.content.len(),
+                file.content_type
+            );
+        }
         Commands::Provider { .. } => return Err("Provider commands must run locally".into()),
     }
     Ok(())
+}
+
+/// The last path component of a server-chosen file name, so a name such as
+/// `../x` or `/etc/x` cannot leave the output directory.
+fn local_file_name(name: &str) -> Result<&std::ffi::OsStr, Box<dyn std::error::Error>> {
+    std::path::Path::new(name)
+        .file_name()
+        .filter(|base| *base != "." && *base != "..")
+        .ok_or_else(|| format!("the server sent an unusable file name: {name:?}").into())
+}
+
+/// The progress fields both fetch responses share.
+trait FetchProgress {
+    fn parts(&self) -> (i32, &str, &str);
+}
+
+impl FetchProgress for FetchPageResponse {
+    fn parts(&self) -> (i32, &str, &str) {
+        (self.status, &self.message, &self.viewer_url)
+    }
+}
+
+impl FetchProgress for FetchAttachmentResponse {
+    fn parts(&self) -> (i32, &str, &str) {
+        (self.status, &self.message, &self.viewer_url)
+    }
+}
+
+/// Reads fetch events until the result, telling the user when a bot check
+/// waits for them in the viewer.
+async fn completed<T: FetchProgress>(
+    stream: &mut tonic::Streaming<T>,
+) -> Result<T, Box<dyn std::error::Error>> {
+    while let Some(event) = stream.message().await? {
+        let (status, message, viewer_url) = event.parts();
+        match FetchStatus::try_from(status).unwrap_or(FetchStatus::Unspecified) {
+            FetchStatus::Completed => return Ok(event),
+            FetchStatus::ChallengeRequired => {
+                eprintln!("{message}:");
+                eprintln!("  {viewer_url}");
+            }
+            _ => eprintln!("{message}"),
+        }
+    }
+    Err("the fetch ended without a result".into())
 }
 
 /// `Verified` tells whether the provider itself answered; when false, `Valid`
@@ -194,6 +293,15 @@ fn format_validation(result: &ValidationResult) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_file_names_stay_inside_the_output_directory() {
+        assert_eq!(local_file_name("sub.zip").unwrap(), "sub.zip");
+        assert_eq!(local_file_name("../escape.zip").unwrap(), "escape.zip");
+        assert_eq!(local_file_name("/etc/passwd").unwrap(), "passwd");
+        assert!(local_file_name("..").is_err());
+        assert!(local_file_name("").is_err());
+    }
 
     #[test]
     fn validation_output_shows_whether_the_provider_answered() {

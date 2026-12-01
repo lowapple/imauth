@@ -29,6 +29,7 @@ jest.mock("@grpc/grpc-js", () => {
 });
 
 import { ImauthClient } from "../src";
+import { MAX_RECEIVE_MESSAGE_BYTES } from "../src/grpc_clients";
 
 describe("ImauthClient transport credentials", () => {
   beforeEach(() => {
@@ -47,7 +48,7 @@ describe("ImauthClient transport credentials", () => {
 
     // Then: every stub receives the one insecure credential object.
     expect(createInsecure).toHaveBeenCalledTimes(1);
-    expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenCalledTimes(3);
+    expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenCalledTimes(4);
     expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenNthCalledWith(
       1,
       "localhost:6100",
@@ -66,9 +67,16 @@ describe("ImauthClient transport credentials", () => {
       insecureCredentials,
       undefined,
     );
+    // The browser stub also raises the receive limit for attachments.
+    expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenNthCalledWith(
+      4,
+      "localhost:6100",
+      insecureCredentials,
+      { "grpc.max_receive_message_length": MAX_RECEIVE_MESSAGE_BYTES },
+    );
 
     client.close();
-    expect(globalThis.imauthTlsMocks.clientClose).toHaveBeenCalledTimes(3);
+    expect(globalThis.imauthTlsMocks.clientClose).toHaveBeenCalledTimes(4);
   });
 
   it("uses one TLS credential object and the configured server name for every stub", () => {
@@ -89,10 +97,16 @@ describe("ImauthClient transport credentials", () => {
 
     // Then: every stub shares the TLS credentials and server-name override.
     expect(createSsl).toHaveBeenCalledWith(Buffer.from(rootCert));
-    expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenCalledTimes(3);
-    for (const invocation of globalThis.imauthTlsMocks.clientConstructor.mock.calls) {
+    expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenCalledTimes(4);
+    const calls = globalThis.imauthTlsMocks.clientConstructor.mock.calls;
+    for (const invocation of calls.slice(0, 3)) {
       expect(invocation).toEqual(["imauth.internal:6100", tlsCredentials, channelOptions]);
     }
+    expect(calls[3]).toEqual([
+      "imauth.internal:6100",
+      tlsCredentials,
+      { ...channelOptions, "grpc.max_receive_message_length": MAX_RECEIVE_MESSAGE_BYTES },
+    ]);
 
     client.close();
   });
@@ -108,10 +122,16 @@ describe("ImauthClient transport credentials", () => {
 
     // Then: TLS is enabled without adding a target-name override.
     expect(createSsl).toHaveBeenCalledWith(Buffer.from(rootCert));
-    expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenCalledTimes(3);
-    for (const invocation of globalThis.imauthTlsMocks.clientConstructor.mock.calls) {
+    expect(globalThis.imauthTlsMocks.clientConstructor).toHaveBeenCalledTimes(4);
+    const calls = globalThis.imauthTlsMocks.clientConstructor.mock.calls;
+    for (const invocation of calls.slice(0, 3)) {
       expect(invocation).toEqual(["imauth.internal:6100", tlsCredentials, undefined]);
     }
+    expect(calls[3]).toEqual([
+      "imauth.internal:6100",
+      tlsCredentials,
+      { "grpc.max_receive_message_length": MAX_RECEIVE_MESSAGE_BYTES },
+    ]);
 
     client.close();
   });

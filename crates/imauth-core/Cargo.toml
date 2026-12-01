@@ -8,6 +8,7 @@ tokio = { workspace = true }
 chromiumoxide = { workspace = true }
 futures = { workspace = true }
 serde = { workspace = true }
+serde_json = "1"
 toml = { workspace = true }
 sqlx = { workspace = true }
 aes-gcm = { workspace = true }
@@ -20,6 +21,7 @@ dirs = { workspace = true }
 rand = { workspace = true }
 async-trait = { workspace = true }
 url = "2"
+percent-encoding = "2"
 reqwest = { version = "0.13", features = ["gzip", "brotli"] }
 
 [dev-dependencies]

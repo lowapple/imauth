@@ -1,11 +1,14 @@
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import * as path from "node:path";
-import type { AuthEvent } from "./types";
+import type { AuthEvent, FetchEvent } from "./types";
 import { CredentialClient } from "./credential_grpc_client";
 import type {
   AuthGrpcClient,
+  BrowserGrpcClient,
   CancelRequest,
+  FetchAttachmentRequest,
+  FetchPageRequest,
   GetCookiesRequest,
   GrpcClients,
   GrpcUnaryCallback,
@@ -20,6 +23,8 @@ import {
   parseAuthStatusResponse,
   parseConnectionStatus,
   parseCookieList,
+  parseFetchAttachmentResponse,
+  parseFetchPageResponse,
   parseNetscapeExport,
   parseValidationResult,
   responseDeserializer,
@@ -38,6 +43,7 @@ const packageDefinition = protoLoader.loadSync(
     path.join(PROTO_ROOT, "imauth/v1/auth.proto"),
     path.join(PROTO_ROOT, "imauth/v1/session.proto"),
     path.join(PROTO_ROOT, "imauth/v1/credential.proto"),
+    path.join(PROTO_ROOT, "imauth/v1/browser.proto"),
   ],
   {
     keepCase: false,
@@ -77,6 +83,46 @@ const getConnectionStatusMethod = methodDefinition(
 const saveCredentialsMethod = methodDefinition("imauth.v1.CredentialService", "Save");
 const getCredentialsMethod = methodDefinition("imauth.v1.CredentialService", "Get");
 const deleteCredentialsMethod = methodDefinition("imauth.v1.CredentialService", "Delete");
+const fetchPageMethod = methodDefinition("imauth.v1.BrowserService", "FetchPage");
+const fetchAttachmentMethod = methodDefinition("imauth.v1.BrowserService", "FetchAttachment");
+
+/** Attachments are capped at 20 MiB on the server; gRPC's default receive
+ * limit is 4 MiB. */
+export const MAX_RECEIVE_MESSAGE_BYTES = 32 * 1024 * 1024;
+
+class BrowserClient implements BrowserGrpcClient {
+  constructor(private readonly client: grpc.Client) {}
+
+  FetchPage(
+    request: FetchPageRequest,
+    metadata: grpc.Metadata,
+  ): grpc.ClientReadableStream<FetchEvent> {
+    return this.client.makeServerStreamRequest(
+      fetchPageMethod.path,
+      fetchPageMethod.requestSerialize,
+      responseDeserializer(fetchPageMethod, parseFetchPageResponse),
+      request,
+      metadata,
+    );
+  }
+
+  FetchAttachment(
+    request: FetchAttachmentRequest,
+    metadata: grpc.Metadata,
+  ): grpc.ClientReadableStream<FetchEvent> {
+    return this.client.makeServerStreamRequest(
+      fetchAttachmentMethod.path,
+      fetchAttachmentMethod.requestSerialize,
+      responseDeserializer(fetchAttachmentMethod, parseFetchAttachmentResponse),
+      request,
+      metadata,
+    );
+  }
+
+  close(): void {
+    this.client.close();
+  }
+}
 
 class AuthClient implements AuthGrpcClient {
   constructor(private readonly client: grpc.Client) {}
@@ -218,5 +264,11 @@ export function createGrpcClients(
       get: getCredentialsMethod,
       delete: deleteCredentialsMethod,
     }),
+    browser: new BrowserClient(
+      new grpc.Client(serverAddress, credentials, {
+        ...options,
+        "grpc.max_receive_message_length": MAX_RECEIVE_MESSAGE_BYTES,
+      }),
+    ),
   };
 }
