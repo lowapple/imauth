@@ -12,11 +12,10 @@ use imauth_proto::generated::v1::{
     credential_service_server::CredentialService, session_service_server::SessionService,
     AuthEvent, AuthResponse, AuthStatus as ProtoAuthStatus, AuthStatusResponse, CancelRequest,
     ConnectionStatusMap, Cookie as ProtoCookie, CookieList, CredentialInfo, CredentialResponse,
-    DeleteCredentialRequest, Empty, ExportRequest, FetchAttachmentRequest,
-    FetchEvent as ProtoFetchEvent, FetchPageRequest, FetchStatus as ProtoFetchStatus,
-    GetCookiesRequest, GetCredentialRequest, LoginRequest, NetscapeExport,
-    Platform as ProtoPlatform, SaveCredentialRequest, StatusRequest, UpdateCookiesRequest,
-    ValidateRequest, ValidationResult,
+    DeleteCredentialRequest, Empty, ExportRequest, FetchAttachmentRequest, FetchAttachmentResponse,
+    FetchPageRequest, FetchPageResponse, FetchStatus as ProtoFetchStatus, GetCookiesRequest,
+    GetCredentialRequest, LoginRequest, NetscapeExport, Platform as ProtoPlatform,
+    SaveCredentialRequest, StatusRequest, UpdateCookiesRequest, ValidateRequest, ValidationResult,
 };
 use std::pin::Pin;
 use std::sync::Arc;
@@ -307,62 +306,80 @@ impl SessionService for SessionGrpcService {
 
 // ---- BrowserService ----------------------------------------------------------
 
-fn fetch_event(status: ProtoFetchStatus, message: &str) -> ProtoFetchEvent {
-    ProtoFetchEvent {
-        status: status as i32,
-        message: message.to_string(),
-        ..ProtoFetchEvent::default()
-    }
+/// The progress fields both fetch responses share.
+trait FetchResponse: Default + Send + 'static {
+    fn progress(status: ProtoFetchStatus, message: &str, viewer_url: String) -> Self;
 }
 
-fn progress_event(event: FetchEvent) -> ProtoFetchEvent {
+macro_rules! fetch_response {
+    ($response:ty) => {
+        impl FetchResponse for $response {
+            fn progress(status: ProtoFetchStatus, message: &str, viewer_url: String) -> Self {
+                Self {
+                    status: status as i32,
+                    message: message.to_string(),
+                    viewer_url,
+                    ..Self::default()
+                }
+            }
+        }
+    };
+}
+fetch_response!(FetchPageResponse);
+fetch_response!(FetchAttachmentResponse);
+
+fn progress_event<R: FetchResponse>(event: FetchEvent) -> R {
     match event {
-        FetchEvent::Loading => fetch_event(ProtoFetchStatus::Loading, "Loading in the browser"),
-        FetchEvent::ChallengeRequired { viewer_url } => ProtoFetchEvent {
+        FetchEvent::Loading => R::progress(
+            ProtoFetchStatus::Loading,
+            "Loading in the browser",
+            String::new(),
+        ),
+        FetchEvent::ChallengeRequired { viewer_url } => R::progress(
+            ProtoFetchStatus::ChallengeRequired,
+            "Pass the bot check in the browser viewer",
             viewer_url,
-            ..fetch_event(
-                ProtoFetchStatus::ChallengeRequired,
-                "Pass the bot check in the browser viewer",
-            )
-        },
+        ),
     }
 }
 
-fn page_event(page: FetchedPage) -> ProtoFetchEvent {
-    ProtoFetchEvent {
+fn page_event(page: FetchedPage) -> FetchPageResponse {
+    FetchPageResponse {
         final_url: page.final_url,
         http_status: i32::from(page.http_status),
-        content_type: "text/html".into(),
         title: page.title,
         html: page.html,
-        ..fetch_event(ProtoFetchStatus::Completed, "Page loaded")
+        ..FetchPageResponse::progress(ProtoFetchStatus::Completed, "Page loaded", String::new())
     }
 }
 
-fn file_event(file: FetchedFile) -> ProtoFetchEvent {
-    ProtoFetchEvent {
+fn file_event(file: FetchedFile) -> FetchAttachmentResponse {
+    FetchAttachmentResponse {
         final_url: file.final_url,
         http_status: i32::from(file.http_status),
         content_type: file.content_type,
         file_name: file.file_name,
         content: file.bytes,
-        ..fetch_event(ProtoFetchStatus::Completed, "File downloaded")
+        ..FetchAttachmentResponse::progress(
+            ProtoFetchStatus::Completed,
+            "File downloaded",
+            String::new(),
+        )
     }
 }
 
-type FetchStream = Pin<Box<dyn Stream<Item = Result<ProtoFetchEvent, Status>> + Send>>;
+type FetchStream<R> = Pin<Box<dyn Stream<Item = Result<R, Status>> + Send>>;
 
 /// Runs one fetch in its own task and streams its progress, then its result
-/// or error. Dropping the stream drops the task's sender, which ends the fetch
-/// at its next progress report.
-fn fetch_stream<F, Fut>(run: F) -> FetchStream
+/// or error. When the caller goes away the stream is dropped and the fetch is
+/// cancelled, releasing the browser for the next one.
+fn fetch_stream<R, F, Fut>(run: F) -> FetchStream<R>
 where
+    R: FetchResponse,
     F: FnOnce(mpsc::Sender<FetchEvent>) -> Fut + Send + 'static,
-    Fut: std::future::Future<Output = Result<ProtoFetchEvent, imauth_core::ImauthError>>
-        + Send
-        + 'static,
+    Fut: std::future::Future<Output = Result<R, imauth_core::ImauthError>> + Send + 'static,
 {
-    let (out_tx, out_rx) = mpsc::channel::<Result<ProtoFetchEvent, Status>>(4);
+    let (out_tx, out_rx) = mpsc::channel::<Result<R, Status>>(4);
     tokio::spawn(async move {
         let (events_tx, mut events_rx) = mpsc::channel::<FetchEvent>(4);
         let forward_tx = out_tx.clone();
@@ -397,8 +414,8 @@ impl BrowserGrpcService {
 
 #[tonic::async_trait]
 impl BrowserService for BrowserGrpcService {
-    type FetchPageStream = FetchStream;
-    type FetchAttachmentStream = FetchStream;
+    type FetchPageStream = FetchStream<FetchPageResponse>;
+    type FetchAttachmentStream = FetchStream<FetchAttachmentResponse>;
 
     async fn fetch_page(
         &self,
@@ -596,8 +613,7 @@ mod tests {
         assert_eq!(event.status, ProtoFetchStatus::Completed as i32);
         assert_eq!(event.file_name, "a.zip");
         assert_eq!(event.content, vec![1, 2, 3]);
-        assert!(event.html.is_empty());
-        let challenge = progress_event(FetchEvent::ChallengeRequired {
+        let challenge: FetchPageResponse = progress_event(FetchEvent::ChallengeRequired {
             viewer_url: "https://viewer".into(),
         });
         assert_eq!(challenge.status, ProtoFetchStatus::ChallengeRequired as i32);

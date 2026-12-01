@@ -155,8 +155,25 @@ function readBytes(record: Readonly<Record<string, unknown>>, field: string): Bu
   return value;
 }
 
-export function parseFetchEvent(value: unknown): FetchEvent {
-  const record = readRecord(value, "FetchEvent");
+export function parseFetchPageResponse(value: unknown): FetchEvent {
+  const record = readRecord(value, "FetchPageResponse");
+  const html = readString(record, "html");
+  return {
+    status: readFetchStatus(record, "status"),
+    message: readString(record, "message"),
+    viewerUrl: readString(record, "viewerUrl"),
+    finalUrl: readString(record, "finalUrl"),
+    httpStatus: readNumber(record, "httpStatus"),
+    contentType: html === "" ? "" : "text/html",
+    title: readString(record, "title"),
+    html,
+    fileName: "",
+    content: Buffer.alloc(0),
+  };
+}
+
+export function parseFetchAttachmentResponse(value: unknown): FetchEvent {
+  const record = readRecord(value, "FetchAttachmentResponse");
   return {
     status: readFetchStatus(record, "status"),
     message: readString(record, "message"),
@@ -164,8 +181,8 @@ export function parseFetchEvent(value: unknown): FetchEvent {
     finalUrl: readString(record, "finalUrl"),
     httpStatus: readNumber(record, "httpStatus"),
     contentType: readString(record, "contentType"),
-    title: readString(record, "title"),
-    html: readString(record, "html"),
+    title: "",
+    html: "",
     fileName: readString(record, "fileName"),
     content: readBytes(record, "content"),
   };

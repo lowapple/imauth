@@ -23,7 +23,8 @@ import {
   parseAuthStatusResponse,
   parseConnectionStatus,
   parseCookieList,
-  parseFetchEvent,
+  parseFetchAttachmentResponse,
+  parseFetchPageResponse,
   parseNetscapeExport,
   parseValidationResult,
   responseDeserializer,
@@ -99,7 +100,7 @@ class BrowserClient implements BrowserGrpcClient {
     return this.client.makeServerStreamRequest(
       fetchPageMethod.path,
       fetchPageMethod.requestSerialize,
-      responseDeserializer(fetchPageMethod, parseFetchEvent),
+      responseDeserializer(fetchPageMethod, parseFetchPageResponse),
       request,
       metadata,
     );
@@ -112,7 +113,7 @@ class BrowserClient implements BrowserGrpcClient {
     return this.client.makeServerStreamRequest(
       fetchAttachmentMethod.path,
       fetchAttachmentMethod.requestSerialize,
-      responseDeserializer(fetchAttachmentMethod, parseFetchEvent),
+      responseDeserializer(fetchAttachmentMethod, parseFetchAttachmentResponse),
       request,
       metadata,
     );

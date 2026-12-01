@@ -23,7 +23,7 @@ from imauth.v1 import common_pb2 as imauth_dot_v1_dot_common__pb2
 
 
 DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(
-    b'\n\x17imauth/v1/browser.proto\x12\timauth.v1\x1a\x16imauth/v1/common.proto"F\n\x10\x46\x65tchPageRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform\x12\x0b\n\x03url\x18\x02 \x01(\t"a\n\x16\x46\x65tchAttachmentRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform\x12\x0b\n\x03url\x18\x02 \x01(\t\x12\x13\n\x0breferer_url\x18\x03 \x01(\t"\xd8\x01\n\nFetchEvent\x12&\n\x06status\x18\x01 \x01(\x0e\x32\x16.imauth.v1.FetchStatus\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x12\n\nviewer_url\x18\x03 \x01(\t\x12\x11\n\tfinal_url\x18\x04 \x01(\t\x12\x13\n\x0bhttp_status\x18\x05 \x01(\x05\x12\x14\n\x0c\x63ontent_type\x18\x06 \x01(\t\x12\r\n\x05title\x18\x07 \x01(\t\x12\x0c\n\x04html\x18\x08 \x01(\t\x12\x11\n\tfile_name\x18\t \x01(\t\x12\x0f\n\x07\x63ontent\x18\n \x01(\x0c*\x86\x01\n\x0b\x46\x65tchStatus\x12\x1c\n\x18\x46\x45TCH_STATUS_UNSPECIFIED\x10\x00\x12\x18\n\x14\x46\x45TCH_STATUS_LOADING\x10\x01\x12#\n\x1f\x46\x45TCH_STATUS_CHALLENGE_REQUIRED\x10\x02\x12\x1a\n\x16\x46\x45TCH_STATUS_COMPLETED\x10\x03\x32\xa2\x01\n\x0e\x42rowserService\x12\x41\n\tFetchPage\x12\x1b.imauth.v1.FetchPageRequest\x1a\x15.imauth.v1.FetchEvent0\x01\x12M\n\x0f\x46\x65tchAttachment\x12!.imauth.v1.FetchAttachmentRequest\x1a\x15.imauth.v1.FetchEvent0\x01\x62\x06proto3'
+    b'\n\x17imauth/v1/browser.proto\x12\timauth.v1\x1a\x16imauth/v1/common.proto"F\n\x10\x46\x65tchPageRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform\x12\x0b\n\x03url\x18\x02 \x01(\t"a\n\x16\x46\x65tchAttachmentRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform\x12\x0b\n\x03url\x18\x02 \x01(\t\x12\x13\n\x0breferer_url\x18\x03 \x01(\t"\xa5\x01\n\x11\x46\x65tchPageResponse\x12&\n\x06status\x18\x01 \x01(\x0e\x32\x16.imauth.v1.FetchStatus\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x12\n\nviewer_url\x18\x03 \x01(\t\x12\x11\n\tfinal_url\x18\x04 \x01(\t\x12\x13\n\x0bhttp_status\x18\x05 \x01(\x05\x12\r\n\x05title\x18\x06 \x01(\t\x12\x0c\n\x04html\x18\x07 \x01(\t"\xc8\x01\n\x17\x46\x65tchAttachmentResponse\x12&\n\x06status\x18\x01 \x01(\x0e\x32\x16.imauth.v1.FetchStatus\x12\x0f\n\x07message\x18\x02 \x01(\t\x12\x12\n\nviewer_url\x18\x03 \x01(\t\x12\x11\n\tfinal_url\x18\x04 \x01(\t\x12\x13\n\x0bhttp_status\x18\x05 \x01(\x05\x12\x14\n\x0c\x63ontent_type\x18\x06 \x01(\t\x12\x11\n\tfile_name\x18\x07 \x01(\t\x12\x0f\n\x07\x63ontent\x18\x08 \x01(\x0c*\x86\x01\n\x0b\x46\x65tchStatus\x12\x1c\n\x18\x46\x45TCH_STATUS_UNSPECIFIED\x10\x00\x12\x18\n\x14\x46\x45TCH_STATUS_LOADING\x10\x01\x12#\n\x1f\x46\x45TCH_STATUS_CHALLENGE_REQUIRED\x10\x02\x12\x1a\n\x16\x46\x45TCH_STATUS_COMPLETED\x10\x03\x32\xb6\x01\n\x0e\x42rowserService\x12H\n\tFetchPage\x12\x1b.imauth.v1.FetchPageRequest\x1a\x1c.imauth.v1.FetchPageResponse0\x01\x12Z\n\x0f\x46\x65tchAttachment\x12!.imauth.v1.FetchAttachmentRequest\x1a".imauth.v1.FetchAttachmentResponse0\x01\x62\x06proto3'
 )
 
 _globals = globals()
@@ -31,14 +31,16 @@ _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, "imauth.v1.browser_pb2", _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
     DESCRIPTOR._loaded_options = None
-    _globals["_FETCHSTATUS"]._serialized_start = 453
-    _globals["_FETCHSTATUS"]._serialized_end = 587
+    _globals["_FETCHSTATUS"]._serialized_start = 605
+    _globals["_FETCHSTATUS"]._serialized_end = 739
     _globals["_FETCHPAGEREQUEST"]._serialized_start = 62
     _globals["_FETCHPAGEREQUEST"]._serialized_end = 132
     _globals["_FETCHATTACHMENTREQUEST"]._serialized_start = 134
     _globals["_FETCHATTACHMENTREQUEST"]._serialized_end = 231
-    _globals["_FETCHEVENT"]._serialized_start = 234
-    _globals["_FETCHEVENT"]._serialized_end = 450
-    _globals["_BROWSERSERVICE"]._serialized_start = 590
-    _globals["_BROWSERSERVICE"]._serialized_end = 752
+    _globals["_FETCHPAGERESPONSE"]._serialized_start = 234
+    _globals["_FETCHPAGERESPONSE"]._serialized_end = 399
+    _globals["_FETCHATTACHMENTRESPONSE"]._serialized_start = 402
+    _globals["_FETCHATTACHMENTRESPONSE"]._serialized_end = 602
+    _globals["_BROWSERSERVICE"]._serialized_start = 742
+    _globals["_BROWSERSERVICE"]._serialized_end = 924
 # @@protoc_insertion_point(module_scope)

@@ -52,13 +52,13 @@ class BrowserServiceStub(object):
         self.FetchPage = channel.unary_stream(
             "/imauth.v1.BrowserService/FetchPage",
             request_serializer=imauth_dot_v1_dot_browser__pb2.FetchPageRequest.SerializeToString,
-            response_deserializer=imauth_dot_v1_dot_browser__pb2.FetchEvent.FromString,
+            response_deserializer=imauth_dot_v1_dot_browser__pb2.FetchPageResponse.FromString,
             _registered_method=True,
         )
         self.FetchAttachment = channel.unary_stream(
             "/imauth.v1.BrowserService/FetchAttachment",
             request_serializer=imauth_dot_v1_dot_browser__pb2.FetchAttachmentRequest.SerializeToString,
-            response_deserializer=imauth_dot_v1_dot_browser__pb2.FetchEvent.FromString,
+            response_deserializer=imauth_dot_v1_dot_browser__pb2.FetchAttachmentResponse.FromString,
             _registered_method=True,
         )
 
@@ -97,12 +97,12 @@ def add_BrowserServiceServicer_to_server(servicer, server):
         "FetchPage": grpc.unary_stream_rpc_method_handler(
             servicer.FetchPage,
             request_deserializer=imauth_dot_v1_dot_browser__pb2.FetchPageRequest.FromString,
-            response_serializer=imauth_dot_v1_dot_browser__pb2.FetchEvent.SerializeToString,
+            response_serializer=imauth_dot_v1_dot_browser__pb2.FetchPageResponse.SerializeToString,
         ),
         "FetchAttachment": grpc.unary_stream_rpc_method_handler(
             servicer.FetchAttachment,
             request_deserializer=imauth_dot_v1_dot_browser__pb2.FetchAttachmentRequest.FromString,
-            response_serializer=imauth_dot_v1_dot_browser__pb2.FetchEvent.SerializeToString,
+            response_serializer=imauth_dot_v1_dot_browser__pb2.FetchAttachmentResponse.SerializeToString,
         ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -147,7 +147,7 @@ class BrowserService(object):
             target,
             "/imauth.v1.BrowserService/FetchPage",
             imauth_dot_v1_dot_browser__pb2.FetchPageRequest.SerializeToString,
-            imauth_dot_v1_dot_browser__pb2.FetchEvent.FromString,
+            imauth_dot_v1_dot_browser__pb2.FetchPageResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -177,7 +177,7 @@ class BrowserService(object):
             target,
             "/imauth.v1.BrowserService/FetchAttachment",
             imauth_dot_v1_dot_browser__pb2.FetchAttachmentRequest.SerializeToString,
-            imauth_dot_v1_dot_browser__pb2.FetchEvent.FromString,
+            imauth_dot_v1_dot_browser__pb2.FetchAttachmentResponse.FromString,
             options,
             channel_credentials,
             insecure,

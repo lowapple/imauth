@@ -35,16 +35,32 @@ class FetchAttachmentRequest(_message.Message):
     referer_url: str
     def __init__(self, platform: _Optional[_Union[_common_pb2.Platform, str]] = ..., url: _Optional[str] = ..., referer_url: _Optional[str] = ...) -> None: ...
 
-class FetchEvent(_message.Message):
-    __slots__ = ("status", "message", "viewer_url", "final_url", "http_status", "content_type", "title", "html", "file_name", "content")
+class FetchPageResponse(_message.Message):
+    __slots__ = ("status", "message", "viewer_url", "final_url", "http_status", "title", "html")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    VIEWER_URL_FIELD_NUMBER: _ClassVar[int]
+    FINAL_URL_FIELD_NUMBER: _ClassVar[int]
+    HTTP_STATUS_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    HTML_FIELD_NUMBER: _ClassVar[int]
+    status: FetchStatus
+    message: str
+    viewer_url: str
+    final_url: str
+    http_status: int
+    title: str
+    html: str
+    def __init__(self, status: _Optional[_Union[FetchStatus, str]] = ..., message: _Optional[str] = ..., viewer_url: _Optional[str] = ..., final_url: _Optional[str] = ..., http_status: _Optional[int] = ..., title: _Optional[str] = ..., html: _Optional[str] = ...) -> None: ...
+
+class FetchAttachmentResponse(_message.Message):
+    __slots__ = ("status", "message", "viewer_url", "final_url", "http_status", "content_type", "file_name", "content")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     MESSAGE_FIELD_NUMBER: _ClassVar[int]
     VIEWER_URL_FIELD_NUMBER: _ClassVar[int]
     FINAL_URL_FIELD_NUMBER: _ClassVar[int]
     HTTP_STATUS_FIELD_NUMBER: _ClassVar[int]
     CONTENT_TYPE_FIELD_NUMBER: _ClassVar[int]
-    TITLE_FIELD_NUMBER: _ClassVar[int]
-    HTML_FIELD_NUMBER: _ClassVar[int]
     FILE_NAME_FIELD_NUMBER: _ClassVar[int]
     CONTENT_FIELD_NUMBER: _ClassVar[int]
     status: FetchStatus
@@ -53,8 +69,6 @@ class FetchEvent(_message.Message):
     final_url: str
     http_status: int
     content_type: str
-    title: str
-    html: str
     file_name: str
     content: bytes
-    def __init__(self, status: _Optional[_Union[FetchStatus, str]] = ..., message: _Optional[str] = ..., viewer_url: _Optional[str] = ..., final_url: _Optional[str] = ..., http_status: _Optional[int] = ..., content_type: _Optional[str] = ..., title: _Optional[str] = ..., html: _Optional[str] = ..., file_name: _Optional[str] = ..., content: _Optional[bytes] = ...) -> None: ...
+    def __init__(self, status: _Optional[_Union[FetchStatus, str]] = ..., message: _Optional[str] = ..., viewer_url: _Optional[str] = ..., final_url: _Optional[str] = ..., http_status: _Optional[int] = ..., content_type: _Optional[str] = ..., file_name: _Optional[str] = ..., content: _Optional[bytes] = ...) -> None: ...

@@ -2,7 +2,11 @@ import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import * as path from "node:path";
 import { FetchStatus, ImauthClient, Platform } from "../src";
-import { GrpcResponseError, parseFetchEvent } from "../src/grpc_wire";
+import {
+  GrpcResponseError,
+  parseFetchAttachmentResponse,
+  parseFetchPageResponse,
+} from "../src/grpc_wire";
 
 const PROTO_ROOT = path.join(__dirname, "../proto");
 const packageDefinition = protoLoader.loadSync(path.join(PROTO_ROOT, "imauth/v1/browser.proto"), {
@@ -36,7 +40,7 @@ describe("browser fetch", () => {
       contentType: "application/zip",
     });
 
-    const event = parseFetchEvent(method.responseDeserialize(wire));
+    const event = parseFetchAttachmentResponse(method.responseDeserialize(wire));
 
     expect(event.status).toBe(FetchStatus.COMPLETED);
     expect(event.fileName).toBe("sub.zip");
@@ -59,19 +63,32 @@ describe("browser fetch", () => {
     });
   });
 
+  it("decodes a completed page event with its HTML", () => {
+    const method = browserMethod("FetchPage");
+    const wire = method.responseSerialize({
+      status: FetchStatus.COMPLETED,
+      html: "<p>x</p>",
+      title: "t",
+      httpStatus: 200,
+    });
+
+    const event = parseFetchPageResponse(method.responseDeserialize(wire));
+
+    expect(event.html).toBe("<p>x</p>");
+    expect(event.contentType).toBe("text/html");
+    expect(event.content.length).toBe(0);
+  });
+
   it("rejects an unknown fetch status", () => {
     expect(() =>
-      parseFetchEvent({
+      parseFetchPageResponse({
         status: 9,
         message: "",
         viewerUrl: "",
         finalUrl: "",
         httpStatus: 0,
-        contentType: "",
         title: "",
         html: "",
-        fileName: "",
-        content: Buffer.alloc(0),
       }),
     ).toThrow(GrpcResponseError);
   });

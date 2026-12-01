@@ -2,17 +2,18 @@
 
 from collections.abc import Iterator
 from contextlib import suppress
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import grpc
 
 from imauth._converters import (
     CHANNEL_OPTIONS,
     api_key_metadata,
+    attachment_event_from_proto,
     auth_event_from_proto,
     cookie_from_proto,
     cookie_to_proto,
-    fetch_event_from_proto,
+    page_event_from_proto,
     platform_from_proto,
     platform_to_proto,
     status_response_to_event,
@@ -37,6 +38,9 @@ from imauth.v1 import (
     session_pb2,
     session_pb2_grpc,
 )
+
+if TYPE_CHECKING:
+    from imauth._browser_stub import BrowserStub
 
 # Backward-compat private aliases — keep callers and tests that import the
 # leading-underscore names working after the converter extraction.
@@ -193,13 +197,13 @@ class ImauthClient:
         ``viewer_url``; the fetch continues once it is passed. Only the
         platform's own hosts are allowed.
         """
-        stub = browser_pb2_grpc.BrowserServiceStub(self._channel)
+        stub = cast("BrowserStub", browser_pb2_grpc.BrowserServiceStub(self._channel))
         req = browser_pb2.FetchPageRequest(
             platform=platform_to_proto(platform), url=url
         )
         with translate_rpc_errors():
             for event in stub.FetchPage(req, metadata=self._meta()):
-                yield fetch_event_from_proto(event)
+                yield page_event_from_proto(event)
 
     def fetch_attachment(
         self, platform: Platform, url: str, referer_url: str | None = None
@@ -209,7 +213,7 @@ class ImauthClient:
         ``referer_url`` (the page linking to it) is opened first. The last
         event is ``COMPLETED`` with ``file_name`` and ``content``.
         """
-        stub = browser_pb2_grpc.BrowserServiceStub(self._channel)
+        stub = cast("BrowserStub", browser_pb2_grpc.BrowserServiceStub(self._channel))
         req = browser_pb2.FetchAttachmentRequest(
             platform=platform_to_proto(platform),
             url=url,
@@ -217,7 +221,7 @@ class ImauthClient:
         )
         with translate_rpc_errors():
             for event in stub.FetchAttachment(req, metadata=self._meta()):
-                yield fetch_event_from_proto(event)
+                yield attachment_event_from_proto(event)
 
     # --- credentials ------------------------------------------------------
 

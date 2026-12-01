@@ -96,16 +96,33 @@ def auth_event_from_proto(event) -> AuthEvent:
     )
 
 
-def fetch_event_from_proto(event) -> FetchEvent:
+def _fetch_status(value: int) -> FetchStatus:
+    return _FETCH_STATUS_MAP.get(value, FetchStatus.LOADING)
+
+
+def page_event_from_proto(event: browser_pb2.FetchPageResponse) -> FetchEvent:
     return FetchEvent(
-        status=_FETCH_STATUS_MAP.get(event.status, FetchStatus.LOADING),
+        status=_fetch_status(event.status),
+        message=event.message,
+        viewer_url=event.viewer_url,
+        final_url=event.final_url,
+        http_status=event.http_status,
+        content_type="text/html" if event.html else "",
+        title=event.title,
+        html=event.html,
+    )
+
+
+def attachment_event_from_proto(
+    event: browser_pb2.FetchAttachmentResponse,
+) -> FetchEvent:
+    return FetchEvent(
+        status=_fetch_status(event.status),
         message=event.message,
         viewer_url=event.viewer_url,
         final_url=event.final_url,
         http_status=event.http_status,
         content_type=event.content_type,
-        title=event.title,
-        html=event.html,
         file_name=event.file_name,
         content=bytes(event.content),
     )

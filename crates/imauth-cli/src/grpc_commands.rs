@@ -5,9 +5,9 @@ use imauth_proto::generated::v1::{
     auth_service_client::AuthServiceClient, browser_service_client::BrowserServiceClient,
     credential_service_client::CredentialServiceClient,
     session_service_client::SessionServiceClient, AuthStatus, CancelRequest,
-    DeleteCredentialRequest, Empty, ExportRequest, FetchAttachmentRequest, FetchEvent,
-    FetchPageRequest, FetchStatus, GetCookiesRequest, GetCredentialRequest, LoginRequest,
-    SaveCredentialRequest, StatusRequest, ValidateRequest, ValidationResult,
+    DeleteCredentialRequest, Empty, ExportRequest, FetchAttachmentRequest, FetchAttachmentResponse,
+    FetchPageRequest, FetchPageResponse, FetchStatus, GetCookiesRequest, GetCredentialRequest,
+    LoginRequest, SaveCredentialRequest, StatusRequest, ValidateRequest, ValidationResult,
 };
 
 /// Attachments are capped at 20 MiB on the server; leave room for the rest of
@@ -236,19 +236,37 @@ pub(crate) async fn run(
     Ok(())
 }
 
+/// The progress fields both fetch responses share.
+trait FetchProgress {
+    fn parts(&self) -> (i32, &str, &str);
+}
+
+impl FetchProgress for FetchPageResponse {
+    fn parts(&self) -> (i32, &str, &str) {
+        (self.status, &self.message, &self.viewer_url)
+    }
+}
+
+impl FetchProgress for FetchAttachmentResponse {
+    fn parts(&self) -> (i32, &str, &str) {
+        (self.status, &self.message, &self.viewer_url)
+    }
+}
+
 /// Reads fetch events until the result, telling the user when a bot check
 /// waits for them in the viewer.
-async fn completed(
-    stream: &mut tonic::Streaming<FetchEvent>,
-) -> Result<FetchEvent, Box<dyn std::error::Error>> {
+async fn completed<T: FetchProgress>(
+    stream: &mut tonic::Streaming<T>,
+) -> Result<T, Box<dyn std::error::Error>> {
     while let Some(event) = stream.message().await? {
-        match FetchStatus::try_from(event.status).unwrap_or(FetchStatus::Unspecified) {
+        let (status, message, viewer_url) = event.parts();
+        match FetchStatus::try_from(status).unwrap_or(FetchStatus::Unspecified) {
             FetchStatus::Completed => return Ok(event),
             FetchStatus::ChallengeRequired => {
-                eprintln!("{}:", event.message);
-                eprintln!("  {}", event.viewer_url);
+                eprintln!("{message}:");
+                eprintln!("  {viewer_url}");
             }
-            _ => eprintln!("{}", event.message),
+            _ => eprintln!("{message}"),
         }
     }
     Err("the fetch ended without a result".into())

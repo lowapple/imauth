@@ -17,10 +17,14 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 from imauth.client import ImauthClient
 from imauth.exceptions import ImauthError
 from imauth.models import FetchEvent, FetchStatus, Platform
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
 
 
 def _emit(obj) -> None:
@@ -83,7 +87,7 @@ def _cmd_export(client: ImauthClient, args: argparse.Namespace) -> int:
     return 0
 
 
-def _completed(events) -> FetchEvent | None:
+def _completed(events: Iterable[FetchEvent]) -> FetchEvent | None:
     """Return the COMPLETED event, telling stderr about viewer challenges."""
     for event in events:
         if event.status == FetchStatus.COMPLETED:
@@ -95,11 +99,13 @@ def _completed(events) -> FetchEvent | None:
 
 
 def _cmd_fetch_page(client: ImauthClient, args: argparse.Namespace) -> int:
-    page = _completed(client.fetch_page(Platform(args.platform), args.url))
+    platform = Platform(cast("str", args.platform))
+    page = _completed(client.fetch_page(platform, cast("str", args.url)))
     if page is None:
         return 1
-    if args.out:
-        Path(args.out).write_text(page.html, encoding="utf-8")
+    out = cast("str | None", args.out)
+    if out:
+        _ = Path(out).write_text(page.html, encoding="utf-8")
         _emit(page.model_dump(exclude={"html", "content"}))
     else:
         print(page.html)
@@ -108,13 +114,15 @@ def _cmd_fetch_page(client: ImauthClient, args: argparse.Namespace) -> int:
 
 def _cmd_fetch_attachment(client: ImauthClient, args: argparse.Namespace) -> int:
     events = client.fetch_attachment(
-        Platform(args.platform), args.url, referer_url=args.referer
+        Platform(cast("str", args.platform)),
+        cast("str", args.url),
+        referer_url=cast("str | None", args.referer),
     )
     file = _completed(events)
     if file is None:
         return 1
-    path = Path(args.out_dir) / Path(file.file_name).name
-    path.write_bytes(file.content)
+    path = Path(cast("str", args.out_dir)) / Path(file.file_name).name
+    _ = path.write_bytes(file.content)
     summary = file.model_dump(exclude={"html", "content"})
     _emit({**summary, "path": str(path), "size": len(file.content)})
     return 0
@@ -143,20 +151,23 @@ def _cmd_creds_delete(client: ImauthClient, args: argparse.Namespace) -> int:
     return 0
 
 
-def _add_fetch_commands(sub, platform_arg) -> None:
-    p = sub.add_parser("fetch-page", help="open a page in the signed-in imauth browser")
+def _add_fetch_commands(
+    add_parser: Callable[..., argparse.ArgumentParser],
+    platform_arg: Callable[[argparse.ArgumentParser], None],
+) -> None:
+    p = add_parser("fetch-page", help="open a page in the signed-in imauth browser")
     platform_arg(p)
-    p.add_argument("--url", required=True)
-    p.add_argument("--out", help="write the HTML here instead of stdout")
+    _ = p.add_argument("--url", required=True)
+    _ = p.add_argument("--out", help="write the HTML here instead of stdout")
     p.set_defaults(func=_cmd_fetch_page)
 
-    p = sub.add_parser(
+    p = add_parser(
         "fetch-attachment", help="download an attachment through the imauth browser"
     )
     platform_arg(p)
-    p.add_argument("--url", required=True)
-    p.add_argument("--referer", help="page that links to the attachment")
-    p.add_argument("--out-dir", default=".", help="directory for the file")
+    _ = p.add_argument("--url", required=True)
+    _ = p.add_argument("--referer", help="page that links to the attachment")
+    _ = p.add_argument("--out-dir", default=".", help="directory for the file")
     p.set_defaults(func=_cmd_fetch_attachment)
 
 
@@ -219,7 +230,7 @@ def _build_parser() -> argparse.ArgumentParser:
     _platform_arg(p)
     p.set_defaults(func=_cmd_export)
 
-    _add_fetch_commands(sub, _platform_arg)
+    _add_fetch_commands(sub.add_parser, _platform_arg)
 
     p = sub.add_parser("creds-save", help="save credentials for a platform")
     _platform_arg(p)
