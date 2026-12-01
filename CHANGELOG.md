@@ -1,249 +1,249 @@
 # Changelog
 
-All notable changes to this project will be documented in this file.
+이 프로젝트의 주요 변경 사항을 이 파일에 기록한다.
 
 ## [Unreleased]
 
-### Changed
-- Viewer typing happens in place: the bottom input bar is gone. An invisible real input lies over the remote field being edited, and the remote page draws the text, caret, and IME composition, so Korean ㅎ → 하 → 한 appears inside the login field as it is typed (`Input.imeSetComposition`, new `ime` viewer message, then `Input.insertText` to commit). The ⌫ ⇥ ↵ strip shows above the phone keyboard only while typing. Checked end to end against a real Chromium with a phone-emulated viewer (Korean composition, cancel, Backspace, password field) and with a desktop mouse viewer.
+### 변경
+- 뷰어 입력이 제자리에서 이루어진다. 하단 입력 막대를 없앴다. 편집 중인 원격 입력 칸 위에 보이지 않는 실제 입력 칸을 겹쳐 두고, 글자와 캐럿, IME 조합은 원격 페이지가 그린다. 그래서 한글 ㅎ → 하 → 한이 입력하는 대로 로그인 칸 안에 나타난다(`Input.imeSetComposition`, 새 `ime` 뷰어 메시지, 확정은 `Input.insertText`). ⌫ ⇥ ↵ 줄은 입력하는 동안에만 휴대폰 키보드 위에 보인다. 실제 Chromium에서 휴대폰 에뮬레이션 뷰어(한글 조합, 취소, Backspace, 비밀번호 칸)와 데스크톱 마우스 뷰어로 처음부터 끝까지 확인했다.
 
-### Fixed
-- `imauth validate` prints `Verified by provider`, so the CLI shows whether the provider answered or the result only reflects the stored cookie.
+### 수정
+- `imauth validate`가 `Verified by provider`를 출력한다. 이제 CLI에서 provider가 직접 답했는지, 아니면 저장된 쿠키만 보고 낸 결과인지 알 수 있다.
 
 ## [0.10.0] - 2026-12-01
 
-### Added
-- Keep-signed-in on login: after the login page loads, imauth turns on Naver's "로그인 상태 유지" (`#loginStay`, off by default) and keeps Munpia's "자동 로그인" (`#isAutoLogin`) on. Without it Naver's `NID_AUT`/`NID_SES` were browser-session cookies; the stored Naver session on the production server had already been rejected by Naver while `ValidateSession` still reported it valid.
-- Provider session check: `ValidateSession` and `GetConnectionStatus` send one plain HTTP request with the stored cookies and read the provider's answer (Instagram/Threads `/accounts/edit/`, Naver `user2/help/myInfo`, Munpia login page redirect, Novelpia `const mem_no`). Verdicts for an unchanged session are cached for five minutes. If the provider cannot be reached the result falls back to the stored cookie. `ValidationResult` gains `verified` (Python `SessionValidation.verified`, TypeScript `SessionValidation.verified`).
-- Session refresh: every `IMAUTH_SESSION_REFRESH_INTERVAL_SECS` (default 21600, `0` disables) the server checks each stored session and saves the cookies the provider sets, so reissued tokens and later expiries are kept. `Set-Cookie` lifetimes are capped at 400 days like Chromium.
+### 추가
+- 로그인할 때 로그인 상태를 유지한다. 로그인 페이지가 열리면 imauth가 Naver의 "로그인 상태 유지"(`#loginStay`, 기본값 꺼짐)를 켜고, Munpia의 "자동 로그인"(`#isAutoLogin`)은 켠 상태로 둔다. 이 설정이 없으면 Naver의 `NID_AUT`/`NID_SES`가 브라우저 세션 쿠키였다. 운영 서버에 저장된 Naver 세션은 이미 Naver가 거부한 상태였는데도 `ValidateSession`은 여전히 유효하다고 보고했다.
+- provider 세션 확인: `ValidateSession`과 `GetConnectionStatus`가 저장된 쿠키로 일반 HTTP 요청을 한 번 보내 provider의 응답을 읽는다(Instagram/Threads `/accounts/edit/`, Naver `user2/help/myInfo`, Munpia 로그인 페이지 리디렉션, Novelpia `const mem_no`). 세션이 바뀌지 않았으면 판정 결과를 5분 동안 캐시한다. provider에 연결할 수 없으면 저장된 쿠키 기준 결과로 돌아간다. `ValidationResult`에 `verified`가 추가됐다(Python `SessionValidation.verified`, TypeScript `SessionValidation.verified`).
+- 세션 갱신: 서버가 `IMAUTH_SESSION_REFRESH_INTERVAL_SECS`마다(기본값 21600, `0`이면 끔) 저장된 세션을 하나씩 확인하고 provider가 설정한 쿠키를 저장한다. 그래서 재발급된 토큰과 늘어난 만료 시각이 유지된다. `Set-Cookie` 수명은 Chromium처럼 400일로 제한한다.
 
 ## [0.9.2] - 2026-11-30
 
-### Fixed
-- iPhone: tapping a remote text field now raises the keyboard. iOS Chrome ignored `focus()` called from a canvas tap, so the keyboard appeared only after a second tap on the input bar and the screen jumped up. The viewer lays transparent real inputs over the page's text fields (positions sent by the server every 0.7 s, only visible and topmost fields), so the tap lands on a real input; focus then moves to the input bar.
-- Choosing another tab in the tab menu froze the picture on the old tab: Chromium does not paint background tabs. The viewer now brings the shown tab to the front.
-- The top bar no longer overflows when the tab menu is shown (the status text hides, buttons narrow on phones), so −, the zoom label, and + stay on screen.
+### 수정
+- iPhone에서 원격 텍스트 칸을 누르면 이제 키보드가 올라온다. iOS Chrome은 캔버스 탭에서 호출한 `focus()`를 무시해서, 입력 막대를 한 번 더 눌러야 키보드가 나타났고 화면도 위로 튀었다. 이제 뷰어가 페이지의 텍스트 칸 위에 투명한 실제 입력 칸을 겹쳐 둔다(서버가 0.7초마다 위치를 보내며, 보이고 맨 위에 있는 칸만 대상). 그래서 탭이 실제 입력 칸에 닿고, 그 뒤 포커스가 입력 막대로 옮겨 간다.
+- 탭 메뉴에서 다른 탭을 고르면 화면이 이전 탭에서 멈춰 있었다. Chromium은 백그라운드 탭을 그리지 않기 때문이다. 이제 뷰어가 보여 주는 탭을 앞으로 가져온다.
+- 탭 메뉴가 보일 때 상단 막대가 넘치지 않는다(상태 문구를 숨기고, 휴대폰에서는 버튼 폭을 줄인다). 그래서 −, 배율 표시, +가 화면 안에 남는다.
 
 ## [0.9.1] - 2026-11-30
 
-### Changed
-- Viewer zoom defaults to auto fit: pages wider than the screen (Munpia 480 px, Instagram 463 px on a 375 px phone) are laid out at their content width and shrunk to fit, so they are no longer cut off and no longer slide sideways when a field takes focus. −/+ still set a fixed zoom; tapping the label returns to auto.
-- Novelpia logins open the login dialog right after the page loads. `novelpia.com/login/` renders the home page and the email form is the `#member_login_modal` dialog, so imauth calls the page's `member_login_modal_on()` once (best effort; a failure only logs a warning). `PageDriver` gains `run_script`.
+### 변경
+- 뷰어 배율의 기본값이 자동 맞춤이 됐다. 화면보다 넓은 페이지(375 px 휴대폰에서 Munpia 480 px, Instagram 463 px)는 콘텐츠 폭으로 배치한 뒤 화면에 맞게 줄인다. 그래서 더는 잘리지 않고, 입력 칸에 포커스가 갈 때 옆으로 밀리지도 않는다. −/+로는 여전히 고정 배율을 정하고, 배율 표시를 누르면 자동으로 돌아간다.
+- Novelpia 로그인은 페이지가 열리자마자 로그인 대화상자를 띄운다. `novelpia.com/login/`은 홈 페이지를 그리고 이메일 입력 폼은 `#member_login_modal` 대화상자에 있으므로, imauth가 페이지의 `member_login_modal_on()`을 한 번 호출한다(실패해도 로그인은 계속되고 경고 로그만 남긴다). `PageDriver`에 `run_script`가 추가됐다.
 
 ## [0.9.0] - 2026-11-30
 
-### Changed
-- Version 0.9.0. README install links and the TypeScript package repository now point to `github.com/lowapple/imauth` (the old `imyounjs/imauth` links returned 404), and the TypeScript lockfile version matches the package.
-- **Breaking (chrome image):** the Kasm desktop is replaced by a CDP screencast viewer. The chrome image is now `debian:bookworm-slim` with Chromium on a bare Xvfb display (about 430 MB instead of 1.13 GB, no xfce or KasmVNC). The viewer URL is unchanged, but the page now adapts to the device: phones get an emulated mobile screen with touch input, desktops get a desktop-sized page, and text goes through a real input field so Korean IME, paste, and one-time-code autofill work.
-- **Breaking (deploy):** the Chromium profile moved from `/home/kasm-user/.config/chromium` to `/home/imauth/.config/chromium` (same UID 1000). Update the chrome volume target. `VNC_RESOLUTION`, `VNC_PW`, and the other Kasm variables are gone; `BROWSER_WINDOW_SIZE` sets the idle window size. Chromium moves from 139 to the current Debian build, so back up the profile before upgrading if a rollback to the Kasm image may be needed.
-- The viewer proxy no longer adds the Kasm-only `?enable_webp=0` redirect, and its CSP drops `'unsafe-eval'`, `'unsafe-inline'` styles, and blob workers.
-- `docker-compose.dev.yml` builds the chrome image instead of embedding a copy of the Kasm startup and CDP relay.
-- The viewer checks the full WebSocket origin (scheme, host, port) against `VIEWER_ALLOWED_ORIGINS`; the proxy forwards `Host` with its port and drops client `X-Forwarded-Host`, and its CSP limits `connect-src` to `'self'`.
-- The viewer applies input in order through a bounded queue, drops input aimed at a page no longer on screen, streams one frame at a time with explicit acknowledgements, follows popups that start as `about:blank`, lets only one viewer drive the browser, sends spec-compliant single-finger touch events, splits long deletes and pastes, and keeps copy/paste local. A viewer that fails to start or stops makes `/healthz` return 503 and restarts the container.
-- Container images now publish to `ghcr.io/lowapple` (replacing `docker.lowapple.io`). Update pull sources and image references accordingly.
+### 변경
+- 버전 0.9.0. README 설치 링크와 TypeScript 패키지 저장소 주소가 이제 `github.com/lowapple/imauth`를 가리키고(예전 `imyounjs/imauth` 링크는 404를 돌려줬다), TypeScript lockfile 버전이 패키지 버전과 맞는다.
+- **호환성 깨짐 (chrome image):** Kasm 데스크톱을 CDP screencast 뷰어로 바꿨다. chrome 이미지는 이제 `debian:bookworm-slim`에 Chromium을 데스크톱 없는 Xvfb 디스플레이에 띄운다(1.13 GB 대신 약 430 MB, xfce와 KasmVNC 없음). 뷰어 URL은 그대로지만 페이지가 기기에 맞춰진다. 휴대폰은 터치 입력이 되는 모바일 에뮬레이션 화면을, 데스크톱은 데스크톱 크기 페이지를 받는다. 글자는 실제 입력 칸을 거쳐 들어가므로 한글 IME, 붙여넣기, 일회용 코드 자동 완성이 동작한다.
+- **호환성 깨짐 (deploy):** Chromium 프로필 경로가 `/home/kasm-user/.config/chromium`에서 `/home/imauth/.config/chromium`으로 옮겨졌다(UID는 1000 그대로). chrome 볼륨 대상을 바꿔야 한다. `VNC_RESOLUTION`, `VNC_PW`와 나머지 Kasm 변수는 없어졌고, `BROWSER_WINDOW_SIZE`로 유휴 창 크기를 정한다. Chromium이 139에서 현재 Debian 빌드로 바뀌므로, Kasm 이미지로 되돌릴 가능성이 있다면 업그레이드 전에 프로필을 백업한다.
+- 뷰어 프록시가 더는 Kasm 전용 `?enable_webp=0` 리디렉션을 붙이지 않고, CSP에서 `'unsafe-eval'`, `'unsafe-inline'` 스타일, blob worker를 뺐다.
+- `docker-compose.dev.yml`은 Kasm 시작 스크립트와 CDP relay 사본을 내장하는 대신 chrome 이미지를 빌드한다.
+- 뷰어가 WebSocket origin 전체(scheme, host, port)를 `VIEWER_ALLOWED_ORIGINS`와 대조한다. 프록시는 `Host`를 포트까지 포함해 전달하고 클라이언트가 보낸 `X-Forwarded-Host`는 버리며, CSP에서 `connect-src`를 `'self'`로 제한한다.
+- 뷰어는 길이 제한이 있는 큐로 입력을 순서대로 적용하고, 더는 화면에 없는 페이지를 겨냥한 입력은 버린다. 프레임은 명시적인 수신 확인을 받으며 한 번에 하나씩 스트리밍하고, `about:blank`로 시작하는 팝업도 따라가며, 브라우저는 뷰어 하나만 조작할 수 있다. 터치 이벤트는 사양에 맞는 한 손가락 이벤트로 보내고, 긴 삭제와 붙여넣기는 나눠 보내며, 복사/붙여넣기는 로컬에서 처리한다. 뷰어가 시작에 실패하거나 멈추면 `/healthz`가 503을 돌려주고 컨테이너가 재시작된다.
+- 컨테이너 이미지는 이제 `ghcr.io/lowapple`에 게시한다(`docker.lowapple.io` 대체). pull 위치와 이미지 참조를 그에 맞게 바꿔야 한다.
 
 
 ## [0.8.1] - 2026-10-01
 
-### Fixed
+### 수정
 - Chromium 139가 HTTP/1.0 CDP 준비 요청을 거부해 브라우저 로그인이 시작되지 않던 문제를 수정했다.
 - 다른 사이트의 PWA에서 연 로그인 뷰어가 인증 쿠키를 유지하지 못해 403을 표시하던 문제를 수정했다.
 
 ## [0.8.0] - 2026-09-08
 
-### Added
-- Chrome now starts on demand. The sidecar boots only a small CDP supervisor; the first login starts Chromium, KasmVNC, and the desktop, and the desktop stops after the last connection idles out (`IMAUTH_BROWSER_IDLE_TIMEOUT_SECS`, default 60s). Idle memory drops from a full desktop to near zero. New tunables: `IMAUTH_BROWSER_ACQUIRE_TIMEOUT_SECS`, `IMAUTH_CDP_CONNECT_TIMEOUT_SECS`, `IMAUTH_PAGE_TIMEOUT_SECS`, `IMAUTH_LOGIN_TIMEOUT_SECS`, `IMAUTH_MAX_PENDING_LOGINS`.
-- Login lifecycle is bounded end to end: slot waits, page operations, user input, and cleanup each have deadlines, and excess concurrent logins are rejected with gRPC `RESOURCE_EXHAUSTED` instead of queueing forever.
-- Login cookies and the terminal session state now commit in one SQLite transaction. A storage error or a deleted session rolls back the whole login; only a successful commit reports `Connected`.
-- A dropped CDP connection reattaches to the held slot and the same tab, preserving in-progress form input and the viewer URL.
+### 추가
+- Chrome을 필요할 때 시작한다. sidecar는 작은 CDP supervisor만 띄운다. 첫 로그인 때 Chromium, KasmVNC, 데스크톱을 시작하고, 마지막 연결이 끝난 뒤 유휴 시간이 지나면 데스크톱을 멈춘다(`IMAUTH_BROWSER_IDLE_TIMEOUT_SECS`, 기본값 60초). 유휴 메모리가 데스크톱 전체 수준에서 거의 0으로 줄어든다. 새 조정값: `IMAUTH_BROWSER_ACQUIRE_TIMEOUT_SECS`, `IMAUTH_CDP_CONNECT_TIMEOUT_SECS`, `IMAUTH_PAGE_TIMEOUT_SECS`, `IMAUTH_LOGIN_TIMEOUT_SECS`, `IMAUTH_MAX_PENDING_LOGINS`.
+- 로그인 수명 주기의 모든 단계에 시간 제한을 둔다. 슬롯 대기, 페이지 작업, 사용자 입력, 정리 작업마다 기한이 있고, 동시 로그인이 한도를 넘으면 끝없이 줄 세우는 대신 gRPC `RESOURCE_EXHAUSTED`로 거절한다.
+- 로그인 쿠키와 최종 세션 상태를 이제 하나의 SQLite 트랜잭션으로 커밋한다. 저장 오류가 나거나 세션이 삭제됐으면 로그인 전체를 롤백하고, 커밋에 성공했을 때만 `Connected`를 보고한다.
+- CDP 연결이 끊기면 잡고 있던 슬롯과 같은 탭에 다시 붙는다. 입력 중이던 폼 내용과 뷰어 URL이 그대로 남는다.
 
-### Fixed
-- A failed browser reconnect no longer strands the previous login tab inside the shared browser. Cleanup opens a throwaway connection solely to close the owned target, and the close finishes even when the caller's timeout has already fired.
-- The Chrome runtime adopts a surviving browser instead of deleting the profile's `Singleton*` locks and starting a second desktop when the supervisor died but Chromium lived (the OOM-kill scenario).
-- Login cookie persistence no longer races the user-login deadline; the commit gets its own bounded window with post-timeout reconciliation, so cookies can no longer land under a session marked failed.
-- Browser shutdown signals only the desktop's process tree instead of every process owned by `kasm-user`.
-- Relay requests share one browser startup and fail fast during outages instead of each queued request restarting the desktop serially.
-- Connecting to a browser slot no longer waits on unrelated tabs that closed before becoming ready.
-- CLI help no longer prints API key environment variable values.
-- CI: the chrome runtime supervisor tests now run on every push and PR; the release workflow installs pytest/anyio for the Python SDK check, keeps the basedpyright baseline, and allows `result_large_err` in generated proto stubs.
+### 수정
+- 브라우저 재연결에 실패해도 이전 로그인 탭이 공유 브라우저 안에 남지 않는다. 정리 작업은 자기 소유 target을 닫는 용도로만 일회용 연결을 열고, 호출자의 timeout이 이미 지났어도 닫기를 끝까지 마친다.
+- supervisor는 죽었지만 Chromium은 살아 있는 경우(OOM kill 상황), Chrome 런타임이 프로필의 `Singleton*` 잠금을 지우고 두 번째 데스크톱을 띄우는 대신 살아 있는 브라우저를 넘겨받는다.
+- 로그인 쿠키 저장이 더는 사용자 로그인 기한과 경쟁하지 않는다. 커밋에는 timeout 뒤 정합성 확인을 포함한 별도의 제한 시간이 주어지므로, 실패로 표시된 세션 아래에 쿠키가 저장되는 일이 없다.
+- 브라우저 종료 시 `kasm-user` 소유 프로세스 전체가 아니라 데스크톱 프로세스 트리에만 신호를 보낸다.
+- relay 요청들이 브라우저 시작 하나를 함께 기다리고, 장애 중에는 빨리 실패한다. 대기 중인 요청마다 데스크톱을 차례로 다시 시작하던 동작을 없앴다.
+- 브라우저 슬롯에 연결할 때 준비되기 전에 닫힌 무관한 탭을 더는 기다리지 않는다.
+- CLI 도움말이 더는 API 키 환경 변수 값을 출력하지 않는다.
+- CI: chrome 런타임 supervisor 테스트가 이제 모든 push와 PR에서 실행된다. 릴리스 워크플로는 Python SDK 검사를 위해 pytest/anyio를 설치하고, basedpyright 기준선을 유지하며, 생성된 proto stub에서 `result_large_err`를 허용한다.
 
-### Changed
-- CLI channel commands moved into exclusive command branches; invalid-platform errors are centralized in the server.
-- TypeScript SDK gRPC serialization adapters simplified; Python SDK optional-RPC error handling deduplicated (sync and async clients).
-- Documented the Chrome memory diagnosis and the on-demand startup design in `docs/`.
-- Agent guidance and ponytail skills are now managed via imrule.
+### 변경
+- CLI 채널 명령을 서로 배타적인 명령 분기로 옮겼고, 잘못된 플랫폼 오류는 서버에서 한곳에 모아 처리한다.
+- TypeScript SDK의 gRPC 직렬화 어댑터를 단순화했고, Python SDK의 선택적 RPC 오류 처리 중복을 없앴다(동기, 비동기 클라이언트 모두).
+- Chrome 메모리 진단과 필요 시 시작 설계를 `docs/`에 문서화했다.
+- 에이전트 지침과 ponytail 스킬은 이제 imrule로 관리한다.
 
-### Removed
-- Unused direct Rust dependencies.
-- Docker Hub publish step from the release workflow (images publish to `docker.lowapple.io`).
+### 제거
+- 쓰지 않는 직접 Rust 의존성.
+- 릴리스 워크플로의 Docker Hub 게시 단계(이미지는 `docker.lowapple.io`에 게시한다).
 
 ## [0.7.1] - 2026-08-27
 
-### Fixed
-- Novelpia browser login now recognizes a standard authenticated session from
-  `USERKEY`, `LOGINKEY`, and `ISLOGIN=1`, while still accepting `AUTOLOGIN` and
-  rejecting anonymous bootstrap cookies.
+### 수정
+- Novelpia 브라우저 로그인이 이제 `USERKEY`, `LOGINKEY`, `ISLOGIN=1`로 이루어진
+  일반 인증 세션을 인식한다. `AUTOLOGIN`은 계속 받아들이고, 익명 초기 쿠키는
+  계속 거부한다.
 
 ## [0.7.0] - 2026-08-25
 
-### Added
-- `PLATFORM_NOVELPIA` (4): browser-driven login for Novelpia. `LOGINKEY` is the session cookie — Apple sign-in sessions never issue `ISLOGIN`.
-- `PLATFORM_MUNPIA` (5): browser-driven login for Munpia. `TOKEN` is the session cookie. Tag 4 is left for Novelpia.
-- Opt-in gRPC TLS: the server can serve TLS directly, and both SDKs open secure channels (custom CA, server name override).
-- Cookies are encrypted at rest (AES-256-GCM) inside the SQLite store.
-- `imauth provider record`: a local browser recorder that captures provider login flows and emits sanitized, reviewable artifacts for onboarding new platforms.
-- CLI commands for listing and managing login sessions.
+### 추가
+- `PLATFORM_NOVELPIA` (4): Novelpia 브라우저 로그인. 세션 쿠키는 `LOGINKEY`다. Apple 로그인 세션은 `ISLOGIN`을 발급하지 않는다.
+- `PLATFORM_MUNPIA` (5): Munpia 브라우저 로그인. 세션 쿠키는 `TOKEN`이다. 태그 4는 Novelpia 몫으로 남겨 둔다.
+- 선택형 gRPC TLS: 서버가 TLS를 직접 제공할 수 있고, 두 SDK 모두 보안 채널을 연다(사용자 지정 CA, 서버 이름 재정의).
+- 쿠키를 SQLite 저장소 안에 암호화해 저장한다(AES-256-GCM).
+- `imauth provider record`: provider 로그인 흐름을 기록하고, 새 플랫폼 온보딩용으로 민감 정보를 지운 검토 가능한 산출물을 만드는 로컬 브라우저 레코더.
+- 로그인 세션을 조회하고 관리하는 CLI 명령.
 
-### Changed
-- Container images now publish to `docker.lowapple.io` (replacing the Docker Hub `imyounjs` namespace). Update pull sources and image references accordingly.
-- Viewer security hardened: remote access requires authorization, ports default to loopback-only, compose fails closed on invalid configuration, and viewer URLs are never reused across sessions.
-- Dropped dormant auth infrastructure and the screenshot event field from the login flow.
+### 변경
+- 컨테이너 이미지는 이제 `docker.lowapple.io`에 게시한다(Docker Hub `imyounjs` 네임스페이스 대체). pull 위치와 이미지 참조를 그에 맞게 바꿔야 한다.
+- 뷰어 보안을 강화했다. 원격 접근에는 인가가 필요하고, 포트는 기본적으로 loopback에만 열리며, 설정이 잘못되면 compose가 시작을 거부하고, 뷰어 URL은 세션 사이에 재사용하지 않는다.
+- 로그인 흐름에서 쓰이지 않던 인증 인프라와 스크린샷 이벤트 필드를 없앴다.
 
-### Fixed
-- Login stops promptly after a session is cancelled instead of polling to timeout.
-- Browser slot acquisition and cookie polling are time-bounded; stuck logins now fail with an error.
-- Cookie expiry and export domains are validated, and storage rejects invalid session state transitions.
-- `GetStatus` surfaces cookie repository errors instead of masking them.
-- Updated-cookie API responses are normalized across platforms.
-- Viewer streams render reliably again (WebP frame decoding disabled).
-- Docker: the Chrome relay listener is probed before routing traffic, and the server image includes the recorder scripts.
-- Python/TypeScript SDK packaging: generated protobuf modules ship correctly, wire types match the proto definitions, and RPC errors map to typed client exceptions.
+### 수정
+- 세션이 취소되면 timeout까지 폴링하지 않고 로그인을 바로 멈춘다.
+- 브라우저 슬롯 확보와 쿠키 폴링에 시간 제한을 둔다. 멈춘 로그인은 이제 오류로 실패한다.
+- 쿠키 만료 시각과 내보내기 도메인을 검증하고, 저장소는 잘못된 세션 상태 전이를 거부한다.
+- `GetStatus`가 쿠키 저장소 오류를 감추지 않고 그대로 드러낸다.
+- 쿠키 갱신 API 응답을 플랫폼마다 같은 형태로 맞췄다.
+- 뷰어 스트림이 다시 안정적으로 그려진다(WebP 프레임 디코딩 끔).
+- Docker: 트래픽을 보내기 전에 Chrome relay listener를 확인하고, 서버 이미지에 레코더 스크립트를 포함한다.
+- Python/TypeScript SDK 패키징: 생성된 protobuf 모듈이 제대로 포함되고, wire 타입이 proto 정의와 맞으며, RPC 오류가 타입이 있는 클라이언트 예외로 매핑된다.
 
 ## [0.6.0] - 2026-06-29
 
-### Added
-- Containerized KasmVNC Chromium browser images (`imyounjs/imauth-chrome`) for the login viewer, with faster multiplatform deploy.
+### 추가
+- 로그인 뷰어용 KasmVNC Chromium 브라우저 컨테이너 이미지(`imyounjs/imauth-chrome`). 멀티플랫폼 배포도 빨라졌다.
 
-### Changed
-- Container images now publish to Docker Hub under the `imyounjs` namespace (`imyounjs/imauth`, `imyounjs/imauth-chrome`); GHCR publishing removed from the release pipeline.
-- `docker-compose.yml`/`docker-compose.dev.yml`: parameterized data root (`IMAUTH_DATA_ROOT`) and renamed viewer port vars to `IMAUTH_NOVNC_PORT_*`. noVNC auth stays disabled, so `IMAUTH_VNC_PASSWORD` can be left empty for immediate login.
-- **Breaking (config):** renamed environment variables — `IMAUTH_SERVER_ADDRESS` → `IMAUTH_URL`, `IMAUTH_SERVER_HOSTNAME` → `IMAUTH_HOSTNAME`, `IMAUTH_GRPC_HOST_PORT` → `IMAUTH_HOSTPORT`. Update your `.env` accordingly.
-- Reduced the default Chrome instance count from 3 to 1 (single shared browser); container/compose project renamed to `service-imauth`.
+### 변경
+- 컨테이너 이미지는 이제 Docker Hub의 `imyounjs` 네임스페이스(`imyounjs/imauth`, `imyounjs/imauth-chrome`)에 게시한다. 릴리스 파이프라인에서 GHCR 게시를 뺐다.
+- `docker-compose.yml`/`docker-compose.dev.yml`: 데이터 루트를 매개변수로 바꿨고(`IMAUTH_DATA_ROOT`), 뷰어 포트 변수 이름을 `IMAUTH_NOVNC_PORT_*`로 바꿨다. noVNC 인증은 계속 꺼져 있으므로 `IMAUTH_VNC_PASSWORD`를 비워 두고 바로 로그인할 수 있다.
+- **호환성 깨짐 (config):** 환경 변수 이름을 바꿨다. `IMAUTH_SERVER_ADDRESS` → `IMAUTH_URL`, `IMAUTH_SERVER_HOSTNAME` → `IMAUTH_HOSTNAME`, `IMAUTH_GRPC_HOST_PORT` → `IMAUTH_HOSTPORT`. `.env`를 그에 맞게 고쳐야 한다.
+- 기본 Chrome 인스턴스 수를 3개에서 1개로 줄였다(공유 브라우저 하나). 컨테이너/compose 프로젝트 이름을 `service-imauth`로 바꿨다.
 
-### Removed
-- **Breaking (config):** `IMAUTH_METRICS_PORT` removed and the metrics server disabled.
-- **Breaking (config):** `IMAUTH_VNC_PASSWORD` removed; the VNC password is now fixed in the image (noVNC auth stays disabled).
+### 제거
+- **호환성 깨짐 (config):** `IMAUTH_METRICS_PORT`를 없애고 메트릭 서버를 껐다.
+- **호환성 깨짐 (config):** `IMAUTH_VNC_PASSWORD`를 없앴다. VNC 비밀번호는 이제 이미지에 고정돼 있다(noVNC 인증은 계속 꺼져 있다).
 
-### Fixed
-- Login: reconnect the CDP WebSocket after repeated cookie-poll errors (`ResetWithoutClosingHandshake`). The dead connection no longer strands an otherwise-successful user login until timeout; a fresh page on the login URL still sees the persisted session cookie, and the user's login tab is never closed on reconnect.
+### 수정
+- 로그인: 쿠키 폴링 오류(`ResetWithoutClosingHandshake`)가 반복되면 CDP WebSocket을 다시 연결한다. 끊긴 연결 때문에 사용자 로그인은 성공했는데도 timeout까지 묶여 있던 문제가 없어졌다. 로그인 URL로 새로 연 페이지에서도 저장된 세션 쿠키가 보이고, 재연결할 때 사용자의 로그인 탭은 절대 닫지 않는다.
 
 ## [0.5.0] - 2026-06-05
 
-### Removed
-- **Breaking:** PostgreSQL storage backend and all related adapters (`PostgresCookieRepository`, `PostgresCredentialRepository`, `PostgresSessionRepository`, `PostgresRefreshTokenRepository`). The project now uses SQLite exclusively. Remove `IMAUTH_DATABASE_URL` from your environment; data is stored in `data_dir/imauth.db`.
+### 제거
+- **호환성 깨짐:** PostgreSQL 저장소 백엔드와 관련 어댑터 전부(`PostgresCookieRepository`, `PostgresCredentialRepository`, `PostgresSessionRepository`, `PostgresRefreshTokenRepository`). 이제 프로젝트는 SQLite만 쓴다. 환경에서 `IMAUTH_DATABASE_URL`을 지워야 하며, 데이터는 `data_dir/imauth.db`에 저장된다.
 
-### Changed
-- `sqlx` workspace dependency no longer enables the `postgres` feature.
-- `docker-compose.yml` no longer includes a `postgres` service.
-- CI workflow no longer spins up a PostgreSQL service container.
+### 변경
+- `sqlx` 워크스페이스 의존성에서 `postgres` feature를 더는 켜지 않는다.
+- `docker-compose.yml`에 더는 `postgres` 서비스가 없다.
+- CI 워크플로가 더는 PostgreSQL 서비스 컨테이너를 띄우지 않는다.
 
 ## [0.4.1] - 2026-06-05
 
-### Added
-- Python SDK CLI: the `imauth` package now ships an `imauth` console script (`imauth login|status|cancel|cookies|validate|connections|export-netscape|creds-*`), runnable directly via `uvx --from <wheel-url> imauth ...`. Connection defaults read from `IMAUTH_URL` / `IMAUTH_API_KEY`.
+### 추가
+- Python SDK CLI: `imauth` 패키지에 `imauth` 콘솔 스크립트(`imauth login|status|cancel|cookies|validate|connections|export-netscape|creds-*`)가 포함된다. `uvx --from <wheel-url> imauth ...`로 바로 실행할 수 있다. 연결 기본값은 `IMAUTH_URL` / `IMAUTH_API_KEY`에서 읽는다.
 
-### Changed
-- Release pipeline publishes Docker images to GHCR (`imauth`, `imauth-chrome`) and attaches the Python wheel to the GitHub Release.
+### 변경
+- 릴리스 파이프라인이 Docker 이미지를 GHCR(`imauth`, `imauth-chrome`)에 게시하고, Python wheel을 GitHub Release에 첨부한다.
 
 ## [0.4.0] - 2026-06-05
 
-### Added
-- User-driven login model: the server opens a browser via noVNC and returns a `viewer_url` so operators can log in themselves. Replaces the previous automated credential-stuffing approach with a more reliable human-in-the-loop flow.
-- Naver platform support: full login URL, cookie domains (`.naver.com`, `.nid.naver.com`), session cookie (`NID_AUT`), and domain-scoped cookie filtering.
-- PostgreSQL storage backend: `PostgresCookieRepository`, `PostgresCredentialRepository`, `PostgresSessionRepository`, and `PostgresRefreshTokenRepository` with parameterized queries, ON CONFLICT upserts, and automatic schema migrations. Configure via `IMAUTH_DATABASE_URL`; falls back to SQLite when unset.
-- Environment-only configuration: `Config::from_env()` reads all settings from `IMAUTH_*` env vars. Removed TOML config dependency — operators configure with `.env` or environment only.
-- Prometheus metrics endpoint: `/metrics` on a configurable port (default 9090). Tracks gRPC call outcomes and browser pool wait times.
-- gRPC health check: `tonic-health` reporter so Kubernetes probes work without auth.
-- `PooledBrowserFactory` with per-slot semaphores, DNS resolution for Chromium 131+ CDP Host-header rejection, and noVNC viewer URL per slot.
-- Chromiumoxide vendored patch in `patches/` with protocol and SDK updates, wired via `.cargo/config.toml` patch replacement.
-- Docker Compose CDP connectivity: `Dockerfile.chrome` with Xvfb + x11vnc + noVNC + socat for Chromium 131+ cross-container CDP access.
-- `.env.template` with all available `IMAUTH_*` variables documented.
+### 추가
+- 사용자 주도 로그인 방식: 서버가 noVNC로 브라우저를 열고 `viewer_url`을 돌려주면 운영자가 직접 로그인한다. 예전의 자동 계정 정보 입력(credential stuffing) 방식을 사람이 개입하는 더 안정적인 흐름으로 바꿨다.
+- Naver 플랫폼 지원: 전체 로그인 URL, 쿠키 도메인(`.naver.com`, `.nid.naver.com`), 세션 쿠키(`NID_AUT`), 도메인 범위 쿠키 필터링.
+- PostgreSQL 저장소 백엔드: `PostgresCookieRepository`, `PostgresCredentialRepository`, `PostgresSessionRepository`, `PostgresRefreshTokenRepository`. 매개변수화 쿼리, ON CONFLICT upsert, 자동 스키마 마이그레이션을 지원한다. `IMAUTH_DATABASE_URL`로 설정하고, 값이 없으면 SQLite를 쓴다.
+- 환경 변수만으로 설정: `Config::from_env()`가 모든 설정을 `IMAUTH_*` 환경 변수에서 읽는다. TOML 설정 의존성을 없앴으므로 운영자는 `.env`나 환경 변수로만 설정한다.
+- Prometheus 메트릭 엔드포인트: 설정 가능한 포트(기본값 9090)의 `/metrics`. gRPC 호출 결과와 브라우저 풀 대기 시간을 기록한다.
+- gRPC health check: `tonic-health` reporter를 붙여 Kubernetes probe가 인증 없이 동작한다.
+- `PooledBrowserFactory`: 슬롯마다 semaphore를 두고, Chromium 131+의 CDP Host 헤더 거부에 대응해 DNS를 해석하며, 슬롯마다 noVNC 뷰어 URL을 둔다.
+- `patches/`에 Chromiumoxide vendored 패치를 두고 protocol과 SDK를 갱신했다. `.cargo/config.toml` patch 교체로 연결한다.
+- Docker Compose CDP 연결: Chromium 131+에서 컨테이너 간 CDP 접근을 위해 Xvfb + x11vnc + noVNC + socat을 쓰는 `Dockerfile.chrome`.
+- 사용 가능한 모든 `IMAUTH_*` 변수를 설명한 `.env.template`.
 
-### Changed
-- **Breaking (proto):** `LoginRequest` no longer accepts `username`/`password` fields. `Submit2Fa` and `SubmitCaptcha` RPCs removed from the service definition. `SessionState` simplified from `NeedsCreds`/`Needs2Fa`/`NeedsCaptcha` to a single `WaitingForUser` state. `AuthEvent` now includes `viewer_url` and `session_id` fields.
-- **Breaking (CLI):** `login` command no longer takes `--username`/`--password`/`--2fa` flags. Instead, it prints the noVNC viewer URL and streams status until the user completes login in the browser.
-- `PageDriver` trait simplified: removed `find_element`, `fill_input`, `click_element`, `click_element_text`, `press_enter`, `get_page_text` (automation methods). Added `close` for user-driven flow.
-- gRPC methods now record metrics before error mapping so both success and failure paths are counted.
-- SDKs updated for proto v0.3.0.0: Python and TypeScript clients handle the new `viewer_url` field and removed RPCs.
-- Config default gRPC port changed from 50051 to 6100.
-- Deleted `config/imauth.example.toml` (replaced by `.env.template`).
+### 변경
+- **호환성 깨짐 (proto):** `LoginRequest`가 더는 `username`/`password` 필드를 받지 않는다. 서비스 정의에서 `Submit2Fa`와 `SubmitCaptcha` RPC를 없앴다. `SessionState`를 `NeedsCreds`/`Needs2Fa`/`NeedsCaptcha`에서 `WaitingForUser` 상태 하나로 단순화했다. `AuthEvent`에 이제 `viewer_url`과 `session_id` 필드가 있다.
+- **호환성 깨짐 (CLI):** `login` 명령이 더는 `--username`/`--password`/`--2fa` 플래그를 받지 않는다. 대신 noVNC 뷰어 URL을 출력하고, 사용자가 브라우저에서 로그인을 마칠 때까지 상태를 스트리밍한다.
+- `PageDriver` trait을 단순화했다. 자동화 메서드인 `find_element`, `fill_input`, `click_element`, `click_element_text`, `press_enter`, `get_page_text`를 없애고, 사용자 주도 흐름용 `close`를 추가했다.
+- gRPC 메서드가 이제 오류 매핑 전에 메트릭을 기록하므로 성공과 실패 경로가 모두 집계된다.
+- SDK를 proto v0.3.0.0에 맞춰 갱신했다. Python과 TypeScript 클라이언트가 새 `viewer_url` 필드와 제거된 RPC를 반영한다.
+- 설정의 기본 gRPC 포트를 50051에서 6100으로 바꿨다.
+- `config/imauth.example.toml`을 지웠다(`.env.template`으로 대체).
 
-### Fixed
-- Docker Compose CDP connectivity for Chromium 131+: Chrome binds CDP to 127.0.0.1 only, so a socat proxy forwards external 9222 to internal 9223.
-- Python/TS SDK stale client references synced with proto v0.3.0.0 field names.
+### 수정
+- Chromium 131+의 Docker Compose CDP 연결: Chrome이 CDP를 127.0.0.1에만 바인딩하므로, socat 프록시가 외부 9222를 내부 9223으로 전달한다.
+- Python/TS SDK에 남아 있던 오래된 클라이언트 참조를 proto v0.3.0.0 필드 이름에 맞췄다.
 
 ## [0.3.0.0] - 2026-05-16
 
-### Added
-- Python SDK API key support: pass `api_key=...` to `ImauthClient` / `AsyncImauthClient` to attach `authorization: Bearer <key>` to every call. Same parameter on TypeScript `new ImauthClient(addr, { apiKey })`. Without this, SDK clients couldn't reach an authenticated server.
-- Python and TypeScript SDK wrappers for the previously missing RPCs: `submit_captcha`, `get_status`, `cancel`, `update_cookies`, `validate_session`, `delete_credentials`. SDKs can now drive every endpoint the server exposes.
-- `AuthEvent.session_id` field in Python SDK and TS SDK, populated from the proto's `session_id`. Callers can now chain `Login` → `Submit2FA` / `Cancel` / `GetStatus` without losing the session token.
-- `SessionBrowserRegistry` in `imauth-core`: binds `session_id` to the exact browser+page that ran `Login`, so `Submit2FA` types codes into the right tab even with concurrent logins. Previously the browser pool could return any browser, risking cross-session credential leaks.
-- `ports/clock.rs` with `Clock` trait + `SystemClock` impl + `MockClock` test helper, restoring the port that was lost when NATS/refresh were removed in 0.2.0.0.
-- `imauth-server::auth` module exposing `auth_interceptor` + `normalize_api_key` so the integration test exercises the same constant-time comparison and whitespace handling as the binary.
-- `dotenvy::dotenv()` load on the imauth-server binary (matches the CLI). Operators get identical `.env` behavior on both binaries instead of silent asymmetry.
-- Tests: 14 new SDK mock tests for `client.py`/`async_client.py`/`client.ts`; 13 gRPC converter tests in `grpc.rs`; 10 config tests; 8 server auth-interceptor tests; 4 snapshot-redaction tests; ActiveSessionRegistry tests covering register/take/discard/replace; plus regression tests for `proto_cookie_from`, browser-binding orphan handling, login send-failure logging, and session-create-failure event shape.
+### 추가
+- Python SDK API 키 지원: `ImauthClient` / `AsyncImauthClient`에 `api_key=...`를 넘기면 모든 호출에 `authorization: Bearer <key>`가 붙는다. TypeScript는 `new ImauthClient(addr, { apiKey })`에 같은 매개변수가 있다. 이것이 없으면 SDK 클라이언트가 인증을 요구하는 서버에 접근할 수 없었다.
+- 그동안 빠져 있던 RPC의 Python과 TypeScript SDK 래퍼: `submit_captcha`, `get_status`, `cancel`, `update_cookies`, `validate_session`, `delete_credentials`. 이제 SDK로 서버가 제공하는 모든 엔드포인트를 호출할 수 있다.
+- Python SDK와 TS SDK의 `AuthEvent.session_id` 필드. proto의 `session_id`에서 값을 채운다. 이제 호출자가 세션 토큰을 잃지 않고 `Login` → `Submit2FA` / `Cancel` / `GetStatus`를 이어서 호출할 수 있다.
+- `imauth-core`의 `SessionBrowserRegistry`: `session_id`를 `Login`을 실행한 바로 그 browser+page에 묶는다. 그래서 동시에 여러 로그인이 진행돼도 `Submit2FA`가 올바른 탭에 코드를 입력한다. 예전에는 브라우저 풀이 아무 브라우저나 돌려줄 수 있어서 세션 간 계정 정보 유출 위험이 있었다.
+- `ports/clock.rs`: `Clock` trait, `SystemClock` 구현, `MockClock` 테스트 도우미. 0.2.0.0에서 NATS/refresh를 없앨 때 함께 사라진 port를 되살렸다.
+- `auth_interceptor`와 `normalize_api_key`를 노출하는 `imauth-server::auth` 모듈. 통합 테스트가 바이너리와 똑같은 상수 시간 비교와 공백 처리를 검증한다.
+- imauth-server 바이너리에서 `dotenvy::dotenv()`를 불러온다(CLI와 같음). 운영자는 두 바이너리에서 똑같은 `.env` 동작을 얻으며, 말없이 동작이 갈리는 일이 없다.
+- 테스트: `client.py`/`async_client.py`/`client.ts`용 SDK mock 테스트 14개, `grpc.rs`의 gRPC 변환 테스트 13개, 설정 테스트 10개, 서버 auth-interceptor 테스트 8개, 스냅샷 민감 정보 제거 테스트 4개, register/take/discard/replace를 다루는 ActiveSessionRegistry 테스트, 그리고 `proto_cookie_from`, 브라우저 바인딩 고아 처리, 로그인 전송 실패 로깅, 세션 생성 실패 이벤트 형태에 대한 회귀 테스트.
 
-### Changed
-- **Breaking (TypeScript SDK):** `submit2FA`, `getStatus`, `cancel`, and credential calls now send proto fields in snake_case (`session_id`, `twofa_method`) to match `proto-loader` `keepCase: true`. The previous camelCase keys were silently dropped on the wire, so any caller upgrading from 0.1.0 must regenerate or re-test against the server. Submit2FA was 100% broken before this fix.
-- **Breaking (Python SDK):** `AuthEvent` adds a `session_id` field; helpers moved to `imauth._converters`. The leading-underscore aliases in `client.py` / `async_client.py` remain for backward-compat with mock-based tests.
-- gRPC `Login` server now runs with `Server::serve_with_shutdown` so SIGTERM/Ctrl-C drains in-flight streams instead of leaking browser-pool permits.
-- Login use case wires `tx.is_closed()` checks between every phase (browser acquire, page open, driver.login) and logs when an event drops because the client disconnected — previous code silently swallowed the failure and kept driving Chromium.
-- `Session::new` when the DB write fails now emits a Final event with an empty `session_id` (instead of a fresh UUID that never persisted) so callers can distinguish "never created" from "created then failed".
-- SQLite db dir and `.db`/`-wal`/`-shm` files now created with mode `0o700` / `0o600`. Defends encrypted credentials and cookies against other host UIDs when `/data` is bind-mounted.
-- Pinned `selenium/standalone-chromium` Docker image to `131.0` so Chromium / CDP / login selectors don't shift under `:latest` upstream drift.
-- Removed vestigial `imauth-core` dependency from `imauth-cli` (CLI is a pure tonic client; the dep was inherited from the pre-hexagonal layout).
-- `ChromiumOxideBrowserSession::inner` now returns `Result<&Browser>` instead of panicking via `expect()`, surfacing pool-state bugs through the normal `ImauthError` path so a future code path can't accidentally panic inside a spawned task and orphan a permit.
-- Cleaned up obsolete `#[allow(unused_imports)]` on `SqliteSessionRepository` and `SqliteRefreshTokenRepository`.
+### 변경
+- **호환성 깨짐 (TypeScript SDK):** `submit2FA`, `getStatus`, `cancel`, 계정 정보 호출이 이제 `proto-loader` `keepCase: true`에 맞춰 proto 필드를 snake_case(`session_id`, `twofa_method`)로 보낸다. 예전 camelCase 키는 wire에서 말없이 버려졌으므로, 0.1.0에서 올리는 호출자는 다시 생성하거나 서버를 상대로 다시 테스트해야 한다. 이 수정 전에는 Submit2FA가 100% 동작하지 않았다.
+- **호환성 깨짐 (Python SDK):** `AuthEvent`에 `session_id` 필드가 추가됐고, 도우미 함수는 `imauth._converters`로 옮겼다. mock 기반 테스트와의 하위 호환을 위해 `client.py` / `async_client.py`의 밑줄로 시작하는 별칭은 남겨 둔다.
+- gRPC `Login` 서버가 이제 `Server::serve_with_shutdown`으로 실행된다. SIGTERM/Ctrl-C를 받으면 브라우저 풀 permit을 새게 두지 않고 진행 중인 스트림을 마저 처리한다.
+- 로그인 use case가 모든 단계(브라우저 확보, 페이지 열기, driver.login) 사이에 `tx.is_closed()` 확인을 넣고, 클라이언트 연결이 끊겨 이벤트가 버려지면 로그를 남긴다. 예전 코드는 실패를 말없이 삼키고 Chromium 조작을 계속했다.
+- DB 쓰기에 실패하면 `Session::new`가 이제 (저장된 적 없는 새 UUID 대신) 빈 `session_id`로 Final 이벤트를 보낸다. 호출자는 "생성된 적 없음"과 "생성됐다가 실패함"을 구분할 수 있다.
+- SQLite DB 디렉터리와 `.db`/`-wal`/`-shm` 파일을 이제 `0o700` / `0o600` 모드로 만든다. `/data`를 bind mount할 때 호스트의 다른 UID로부터 암호화된 계정 정보와 쿠키를 지킨다.
+- `selenium/standalone-chromium` Docker 이미지를 `131.0`으로 고정했다. 상위 `:latest`가 바뀌어도 Chromium, CDP, 로그인 선택자가 흔들리지 않는다.
+- `imauth-cli`에서 흔적만 남은 `imauth-core` 의존성을 없앴다(CLI는 순수 tonic 클라이언트이고, 이 의존성은 헥사고날 이전 구조에서 물려받은 것이었다).
+- `ChromiumOxideBrowserSession::inner`가 이제 `expect()`로 panic하지 않고 `Result<&Browser>`를 돌려준다. 풀 상태 버그가 일반 `ImauthError` 경로로 드러나므로, 앞으로 어떤 코드 경로도 spawn된 task 안에서 실수로 panic해 permit을 고아로 만들 수 없다.
+- `SqliteSessionRepository`와 `SqliteRefreshTokenRepository`에 남아 있던 쓸모없는 `#[allow(unused_imports)]`를 정리했다.
 
-### Fixed
-- Python SDK `client.py`/`async_client.py` referenced `Submit2FaRequest` (lowercase `a`) but the proto exports `Submit2FARequest` — every `submit_2fa()` call against a real server was `AttributeError`-ing. Fixed both clients to use the correct name.
-- Python SDK `get_status()` used `isinstance(resp.status, str)` to decide between the enum lookup and an `IDLE` fallback; the proto returns an `int`, so the conditional was always false and `get_status` always returned `IDLE` regardless of the real session state. Replaced with the shared `_STATUS_MAP` int→`AuthStatus` translation in both sync and async clients.
-- `UpdateCookiesRequest` proto skipped field tag 1 with no `reserved` clause — a future schema change could have silently mis-parsed against older clients. Added `reserved 1;`.
-- Python SDK `get_credentials` already mapped `NOT_FOUND` to `None`; new `delete_credentials` and `cancel` follow the same idempotent pattern.
+### 수정
+- Python SDK `client.py`/`async_client.py`가 `Submit2FaRequest`(소문자 `a`)를 참조했지만 proto가 내보내는 이름은 `Submit2FARequest`다. 그래서 실제 서버에 대한 `submit_2fa()` 호출이 모두 `AttributeError`로 실패했다. 두 클라이언트 모두 올바른 이름을 쓰도록 고쳤다.
+- Python SDK `get_status()`가 enum 조회와 `IDLE` 대체값 중 하나를 고를 때 `isinstance(resp.status, str)`를 썼다. proto는 `int`를 돌려주므로 조건이 항상 거짓이었고, `get_status`는 실제 세션 상태와 상관없이 늘 `IDLE`을 돌려줬다. 동기, 비동기 클라이언트 모두 공통 `_STATUS_MAP` int→`AuthStatus` 변환으로 바꿨다.
+- `UpdateCookiesRequest` proto가 `reserved` 절 없이 필드 태그 1을 건너뛰고 있었다. 나중에 스키마가 바뀌면 이전 클라이언트와 말없이 잘못 파싱될 수 있었다. `reserved 1;`을 추가했다.
+- Python SDK `get_credentials`는 이미 `NOT_FOUND`를 `None`으로 매핑했다. 새 `delete_credentials`와 `cancel`도 같은 멱등 방식을 따른다.
 
-### Security
-- Closed cross-session 2FA tab-poisoning risk in Submit2FA (see SessionBrowserRegistry above).
-- Tightened SQLite database file permissions to 0600.
-- Pinned Docker base image to avoid silent Chromium upgrades changing login selectors mid-deploy.
+### 보안
+- Submit2FA에서 세션 간 2FA 탭 오염 위험을 막았다(위의 SessionBrowserRegistry 참고).
+- SQLite 데이터베이스 파일 권한을 0600으로 좁혔다.
+- Docker 기본 이미지를 고정해, 배포 도중 Chromium이 말없이 업그레이드돼 로그인 선택자가 바뀌는 일을 막았다.
 
 ## [0.2.0.0] - 2026-05-15
 
-### Added
-- API key authentication for gRPC services via `--api-key` flag or `IMAUTH_API_KEY` env var on both server and CLI; requests authenticate with `Authorization: Bearer <key>` or `x-api-key` metadata
-- Tests covering API key rejection for missing/wrong keys, acceptance for valid keys, and rejection of empty/whitespace keys
-- `IMAUTH_API_KEY` wired into `docker-compose.yml` so the default deploy can require auth
+### 추가
+- 서버와 CLI 모두에서 `--api-key` 플래그나 `IMAUTH_API_KEY` 환경 변수로 gRPC 서비스 API 키 인증을 켠다. 요청은 `Authorization: Bearer <key>` 또는 `x-api-key` 메타데이터로 인증한다
+- API 키가 없거나 틀리면 거부하고, 올바르면 받아들이며, 비어 있거나 공백뿐인 키는 거부하는지 확인하는 테스트
+- 기본 배포에서 인증을 요구할 수 있도록 `docker-compose.yml`에 `IMAUTH_API_KEY`를 연결했다
 
-### Changed
-- **Breaking:** Encryption key is now required. Server refuses to start without `IMAUTH_ENCRYPTION_KEY` (or `[security].encryption_key`); the previous fallback to a process-lifetime random key has been removed
-- gRPC errors no longer leak internal error detail to clients — internal errors are logged server-side and returned as generic "Internal server error"
-- Chrome CDP CORS restricted from `*` to `http://localhost:50051`; the public CDP port (9222) is no longer exposed by docker-compose
-- `/data` directory in container hardened with `chmod 700`
-- API key comparison uses constant-time equality (`subtle::ConstantTimeEq`) to avoid timing side channels
-- Empty or whitespace-only `IMAUTH_API_KEY` is now treated as unset rather than accepted as a valid bearer token
+### 변경
+- **호환성 깨짐:** 이제 암호화 키가 필수다. `IMAUTH_ENCRYPTION_KEY`(또는 `[security].encryption_key`)가 없으면 서버가 시작하지 않는다. 예전처럼 프로세스 수명 동안만 쓰는 무작위 키로 대체하던 동작은 없앴다
+- gRPC 오류가 더는 내부 오류 세부 정보를 클라이언트에 흘리지 않는다. 내부 오류는 서버 쪽 로그에 남기고 클라이언트에는 일반적인 "Internal server error"로 돌려준다
+- Chrome CDP CORS를 `*`에서 `http://localhost:50051`로 좁혔다. docker-compose는 더는 공개 CDP 포트(9222)를 노출하지 않는다
+- 컨테이너의 `/data` 디렉터리를 `chmod 700`으로 강화했다
+- API 키 비교에 상수 시간 비교(`subtle::ConstantTimeEq`)를 써서 타이밍 부채널을 막는다
+- 비어 있거나 공백뿐인 `IMAUTH_API_KEY`는 이제 유효한 bearer token으로 받아들이지 않고 설정되지 않은 것으로 본다
 
-### Fixed
-- Handle transient page context errors in Chrome driver and switch to CDP-native typing for more reliable input
-- Login stream now emits a terminal `Failed` event when session creation fails, instead of closing silently with an empty stream
-- `scripts/chrome-entrypoint.sh` TERM/INT trap previously passed quote-escaped strings to `kill`, leaving processes to be killed by Docker SIGKILL on shutdown
+### 수정
+- Chrome 드라이버에서 일시적인 페이지 컨텍스트 오류를 처리하고, 입력을 더 안정적으로 하도록 CDP 네이티브 타이핑으로 바꿨다
+- 세션 생성에 실패하면 로그인 스트림이 빈 스트림으로 조용히 닫히지 않고 최종 `Failed` 이벤트를 보낸다
+- `scripts/chrome-entrypoint.sh`의 TERM/INT trap이 따옴표가 이스케이프된 문자열을 `kill`에 넘겨서, 종료 시 프로세스가 Docker SIGKILL로 강제 종료되던 문제
 
 ## [0.1.0.0] - 2026-05-12
 
-### Added
-- Extract shared protobuf stubs into new `imauth-proto` crate for reuse across server and CLI
-- Server integration tests for cookie and credential CRUD operations
-- TypeScript SDK jest test infrastructure and initial client tests
-- Chrome entrypoint script for Docker container CDP proxy setup
+### 추가
+- 공유 protobuf stub을 새 `imauth-proto` crate로 분리해 서버와 CLI가 함께 쓴다
+- 쿠키와 계정 정보 CRUD 작업에 대한 서버 통합 테스트
+- TypeScript SDK jest 테스트 기반과 첫 클라이언트 테스트
+- Docker 컨테이너의 CDP 프록시 설정용 Chrome entrypoint 스크립트
 
-### Changed
-- Refactor core to hexagonal architecture with explicit domain, ports, adapters, and application layers
-- Update `LoginUseCase` to support multiple platform drivers via `HashMap<Platform, Arc<dyn PlatformDriver>>`
-- Return cookies directly from login and 2FA flows instead of storing in session state
-- Centralize gRPC error mapping with `map_auth_err` helper
-- Replace Docker `alpine-chrome` with `selenium/standalone-chromium` for better stability
+### 변경
+- core를 domain, ports, adapters, application 계층이 분명한 헥사고날 아키텍처로 리팩터링했다
+- `LoginUseCase`가 `HashMap<Platform, Arc<dyn PlatformDriver>>`로 여러 플랫폼 드라이버를 지원한다
+- 로그인과 2FA 흐름에서 쿠키를 세션 상태에 저장하지 않고 바로 돌려준다
+- `map_auth_err` 도우미로 gRPC 오류 매핑을 한곳에 모았다
+- 안정성을 위해 Docker `alpine-chrome`을 `selenium/standalone-chromium`으로 바꿨다
 
-### Removed
-- NATS queue infrastructure (adapter, domain models, ports, and configuration)
-- Per-crate protobuf generation (`build.rs` and `generated/mod.rs` in CLI and server)
+### 제거
+- NATS 큐 인프라(어댑터, 도메인 모델, port, 설정)
+- crate별 protobuf 생성(CLI와 서버의 `build.rs`, `generated/mod.rs`)
 - `refresh` application use case
-- `natsonly.example.toml` configuration file
+- `natsonly.example.toml` 설정 파일

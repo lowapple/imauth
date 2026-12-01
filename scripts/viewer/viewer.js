@@ -563,7 +563,7 @@
       pressKey(event.key, mods);
       return;
     }
-    // Copy, cut and paste stay with the local input bar (the remote clipboard
+    // Copy, cut and paste stay with the local input (the remote clipboard
     // is not the user's); select-all and undo/redo go to the remote field.
     if ((event.ctrlKey || event.metaKey) && event.key.length === 1 && "ayz".includes(event.key.toLowerCase())) {
       event.preventDefault();
@@ -613,7 +613,7 @@
     keysBar.hidden = true;
   });
 
-  // Navigation leaves the field the input bar was typing into.
+  // Navigation leaves the field the input was typing into.
   for (const [id, action] of [["back", "back"], ["reload", "reload"]]) {
     document.getElementById(id).addEventListener("click", () => {
       resetSink();
