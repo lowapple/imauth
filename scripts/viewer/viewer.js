@@ -608,6 +608,10 @@
     if (coarse) keysBar.hidden = false;
   });
   sink.addEventListener("blur", () => {
+    // Closing the keyboard mid-syllable commits it, as a tap elsewhere does;
+    // otherwise the remote field keeps an uncommitted composition.
+    composing = false;
+    syncSink();
     shift = 0;
     layer.style.transform = "";
     keysBar.hidden = true;
