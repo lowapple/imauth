@@ -8,7 +8,7 @@
 
 ### 추가
 - 씨네스트 Bitwarden 자동 로그인(실제 로그인 화면 재기록 `datasource/records/cineaste.co.kr-20261201_151056`). 서버 설정 `[bitwarden.items]`에 `cineaste` 항목이 있으면 imauth가 Turnstile 봇 검사 체크박스를 두 번까지 누르고, 늦게 나타나는 로그인 폼(`#login_id`, `#login_pw`)에 vault의 아이디와 비밀번호를 넣어 제출한다. "자동로그인" 칸은 그대로 켜지므로 31일짜리 `ck_auto` 세션을 받는다. 그림 퍼즐, reCAPTCHA, 남은 봇 검사, 틀린 비밀번호는 viewer로 넘긴다.
-- 노벨피아 Bitwarden 자동 로그인(실제 로그인 기록 `datasource/records/novelpia.com-20261201_155338`). `novelpia` 항목이 있으면 로그인 대화상자(`#login_box`)가 열릴 때까지 기다렸다가 이메일과 비밀번호를 넣어 제출한다.
+- 노벨피아 Bitwarden 자동 로그인(실제 로그인 기록 `datasource/records/novelpia.com-20261201_161057`). `novelpia` 항목이 있으면 로그인 대화상자(`#login_box`)가 열릴 때까지 기다렸다가 이메일과 비밀번호를 넣어 제출한다.
 - 자동 입력이 제출한 로그인의 응답 페이지에서만 `alert()`를 막고, 세션 쿠키가 없으면 거절로 처리한다(`submission.js`). 노벨피아는 성공해도 환영 `alert()`를 띄우므로 쿠키로 판정한다. 그누보드처럼 틀린 비밀번호를 `alert()`로 알리는 사이트에서 viewer 화면이 대화상자에 멈추지 않는다.
 
 ### 수정
