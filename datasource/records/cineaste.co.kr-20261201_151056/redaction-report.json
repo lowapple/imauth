@@ -1,0 +1,12 @@
+{
+  "redactedCounts": {
+    "cookie": 61,
+    "json": 650,
+    "text": 3,
+    "query": 30,
+    "json-body": 2,
+    "form": 2
+  },
+  "sanitizedScanFindings": [],
+  "readyForGit": true
+}
