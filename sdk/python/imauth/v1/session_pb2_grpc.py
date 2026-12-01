@@ -93,13 +93,17 @@ class SessionServiceServicer(object):
         raise NotImplementedError("Method not implemented!")
 
     def ValidateSession(self, request, context):
-        """세션 쿠키 유효성 검증"""
+        """세션 유효성 검증: provider에 실제로 요청해 로그인 여부를 확인한다.
+        확인 결과는 같은 세션에 대해 5분 동안 재사용한다.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details("Method not implemented!")
         raise NotImplementedError("Method not implemented!")
 
     def GetConnectionStatus(self, request, context):
-        """플랫폼별 연결 상태 조회"""
+        """플랫폼별 연결 상태 조회
+        provider 확인 결과를 쓰고, 확인할 수 없으면 저장된 세션 쿠키로 판단한다.
+        """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details("Method not implemented!")
         raise NotImplementedError("Method not implemented!")

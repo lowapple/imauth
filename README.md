@@ -72,6 +72,7 @@ Application environment variables use the `IMAUTH_` prefix. The Chrome image als
 | `IMAUTH_PAGE_TIMEOUT_SECS` | `30` | Login page navigation timeout |
 | `IMAUTH_LOGIN_TIMEOUT_SECS` | `300` | User login budget starting at `WaitingForUser`; persistence has a separate five-second budget |
 | `IMAUTH_MAX_PENDING_LOGINS` | `8` | Extra admitted logins beyond the number of configured CDP endpoints |
+| `IMAUTH_SESSION_REFRESH_INTERVAL_SECS` | `21600` | How often stored sessions are checked with their provider (`0` disables) |
 
 ### Browser lifecycle and login limits
 
@@ -83,6 +84,30 @@ closes and the idle interval expires, Chromium stops and the mounted profile
 remains available for the next login. A viewer tab alone neither starts the
 browser nor keeps it alive; start a login through the API before opening its
 viewer URL.
+
+### Keeping sessions signed in
+
+- **Keep-signed-in box.** After the login page loads, imauth turns on Naver's
+  "로그인 상태 유지" and keeps Munpia's "자동 로그인" on, so their session cookies
+  outlive the browser. Without it Naver's `NID_AUT`/`NID_SES` are
+  browser-session cookies that Naver soon stops accepting. Novelpia's email
+  login always issues its long-lived `AUTOLOGIN`, and Instagram's `sessionid`
+  is long-lived without a choice.
+- **Provider check.** `ValidateSession` and `GetConnectionStatus` ask the
+  provider instead of only looking at stored cookies: one plain HTTP request
+  with the stored cookies, no browser. Instagram/Threads request
+  `/accounts/edit/` and Naver `nid.naver.com/user2/help/myInfo` (signed out
+  means a redirect to the login page); Munpia requests its login page (signed in
+  means a redirect away from it); Novelpia reads `const mem_no` on its home page
+  (0 means guest). A verdict on an unchanged session is reused for five
+  minutes. When the provider cannot be reached or answers in another shape,
+  the result falls back to the stored session cookie and `ValidationResult.verified`
+  is `false`.
+- **Refresh.** Every `IMAUTH_SESSION_REFRESH_INTERVAL_SECS` (6 hours by
+  default, starting at server start) the server runs that check for every
+  stored session. Cookies the provider sets in a conclusive answer are saved,
+  so reissued tokens and later expiries replace the stored ones, and a provider
+  that expires the session cookie marks it signed out.
 
 ### Browser viewer
 

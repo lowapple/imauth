@@ -208,6 +208,7 @@ describe("ImauthClient (mocked stubs)", () => {
         valid: true,
         expiresAt: 1_900_000_000,
         sessionCookieName: "sessionid",
+        verified: true,
       },
     }));
 
@@ -215,6 +216,7 @@ describe("ImauthClient (mocked stubs)", () => {
       valid: true,
       expiresAt: 1_900_000_000,
       sessionCookieName: "sessionid",
+      verified: true,
     });
     await expect(client.validateSession(Platform.INSTAGRAM)).resolves.toBe(true);
   });

@@ -20,6 +20,9 @@ pub enum ImauthError {
     #[error("Platform error: {0}")]
     Platform(String),
 
+    #[error("Provider request error: {0}")]
+    Provider(String),
+
     #[error("Not found: {0}")]
     NotFound(String),
 }

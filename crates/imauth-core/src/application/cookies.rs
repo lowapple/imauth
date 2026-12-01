@@ -1,3 +1,4 @@
+use crate::application::session_check::CheckSessionUseCase;
 use crate::domain::session::Cookie;
 use crate::domain::Platform;
 use crate::ports::repository::CookieRepository;
@@ -7,6 +8,7 @@ use std::sync::Arc;
 
 pub struct ValidationOutcome {
     pub valid: bool,
+    pub verified: bool,
     pub expires_at: i64,
 }
 
@@ -60,46 +62,42 @@ impl ExportNetscapeUseCase {
 }
 
 pub struct ValidateSessionUseCase {
-    cookies: Arc<dyn CookieRepository>,
+    check: Arc<CheckSessionUseCase>,
 }
 
 impl ValidateSessionUseCase {
-    pub fn new(cookies: Arc<dyn CookieRepository>) -> Self {
-        Self { cookies }
+    pub fn new(check: Arc<CheckSessionUseCase>) -> Self {
+        Self { check }
     }
 
     pub async fn execute(&self, platform: Platform) -> Result<ValidationOutcome> {
-        let cookies = self.cookies.get(platform.as_str(), None).await?;
-        let session_cookie = platform.session_cookie(&cookies);
+        let status = self.check.execute(platform, false).await?;
         Ok(ValidationOutcome {
-            valid: session_cookie.is_some(),
-            expires_at: session_cookie
-                .and_then(|c| c.expires)
-                .map(|dt| dt.timestamp())
-                .unwrap_or(0),
+            valid: status.valid,
+            verified: status.verified,
+            expires_at: status.expires_at,
         })
     }
 }
 
 pub struct GetConnectionStatusUseCase {
-    cookies: Arc<dyn CookieRepository>,
+    check: Arc<CheckSessionUseCase>,
 }
 
 impl GetConnectionStatusUseCase {
-    pub fn new(cookies: Arc<dyn CookieRepository>) -> Self {
-        Self { cookies }
+    pub fn new(check: Arc<CheckSessionUseCase>) -> Self {
+        Self { check }
     }
 
     pub async fn execute(&self) -> Result<HashMap<String, bool>> {
-        let jar = &self.cookies;
-        let fetches = Platform::ALL.iter().map(|p| async move {
-            let c = jar.get(p.as_str(), None).await?;
-            Ok::<_, crate::ImauthError>((*p, c))
+        let check = &self.check;
+        let checks = Platform::ALL.iter().map(|p| async move {
+            let status = check.execute(*p, false).await?;
+            Ok::<_, crate::ImauthError>((p.as_str().to_string(), status.valid))
         });
-        let results = futures::future::try_join_all(fetches).await?;
-        Ok(results
+        Ok(futures::future::try_join_all(checks)
+            .await?
             .into_iter()
-            .map(|(p, c)| (p.as_str().to_string(), p.has_session_cookie(&c)))
             .collect())
     }
 }
@@ -107,8 +105,30 @@ impl GetConnectionStatusUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::ProbeAnswer;
+    use crate::ports::provider::MockProviderClient;
     use crate::ports::repository::MockCookieRepository;
     use chrono::{Duration, TimeZone, Utc};
+
+    /// A provider that confirms every session it is asked about.
+    fn signed_in_provider() -> MockProviderClient {
+        let mut provider = MockProviderClient::new();
+        provider.expect_get().returning(|_, _| {
+            Ok(ProbeAnswer {
+                status: 200,
+                ..ProbeAnswer::default()
+            })
+        });
+        provider
+    }
+
+    fn check(repo: MockCookieRepository, provider: MockProviderClient) -> Arc<CheckSessionUseCase> {
+        Arc::new(CheckSessionUseCase::new(
+            Arc::new(repo),
+            Arc::new(provider),
+            std::time::Duration::from_secs(300),
+        ))
+    }
 
     fn cookie(name: &str, domain: &str, expires_ts: Option<i64>) -> Cookie {
         Cookie {
@@ -172,9 +192,10 @@ mod tests {
                 Some(expires_at),
             )])
         });
-        let uc = ValidateSessionUseCase::new(Arc::new(repo));
+        let uc = ValidateSessionUseCase::new(check(repo, signed_in_provider()));
         let outcome = uc.execute(Platform::Instagram).await.unwrap();
         assert!(outcome.valid);
+        assert!(outcome.verified);
         assert_eq!(outcome.expires_at, expires_at);
     }
 
@@ -183,7 +204,7 @@ mod tests {
         let mut repo = MockCookieRepository::new();
         repo.expect_get()
             .return_once(|_, _| Ok(vec![cookie("csrftoken", ".instagram.com", None)]));
-        let uc = ValidateSessionUseCase::new(Arc::new(repo));
+        let uc = ValidateSessionUseCase::new(check(repo, signed_in_provider()));
         let outcome = uc.execute(Platform::Instagram).await.unwrap();
         assert!(!outcome.valid);
         assert_eq!(outcome.expires_at, 0);
@@ -200,7 +221,7 @@ mod tests {
                 Some(expires_at),
             )])
         });
-        let uc = ValidateSessionUseCase::new(Arc::new(repo));
+        let uc = ValidateSessionUseCase::new(check(repo, signed_in_provider()));
 
         let outcome = uc.execute(Platform::Instagram).await.unwrap();
 
@@ -213,7 +234,7 @@ mod tests {
         let mut repo = MockCookieRepository::new();
         repo.expect_get()
             .return_once(|_, _| Ok(vec![cookie("sessionid", ".example.com", None)]));
-        let uc = ValidateSessionUseCase::new(Arc::new(repo));
+        let uc = ValidateSessionUseCase::new(check(repo, signed_in_provider()));
 
         let outcome = uc.execute(Platform::Instagram).await.unwrap();
 
@@ -228,7 +249,7 @@ mod tests {
             "instagram" => Ok(vec![cookie("sessionid", ".instagram.com", None)]),
             _ => Ok(vec![]),
         });
-        let uc = GetConnectionStatusUseCase::new(Arc::new(repo));
+        let uc = GetConnectionStatusUseCase::new(check(repo, signed_in_provider()));
         let map = uc.execute().await.unwrap();
         assert_eq!(map.get("instagram"), Some(&true));
         assert_eq!(map.get("threads"), Some(&false));
@@ -247,7 +268,7 @@ mod tests {
                     Ok(vec![])
                 }
             });
-            let uc = GetConnectionStatusUseCase::new(Arc::new(repo));
+            let uc = GetConnectionStatusUseCase::new(check(repo, signed_in_provider()));
 
             let result = uc.execute().await;
 

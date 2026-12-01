@@ -43,6 +43,7 @@ export interface ValidationResultWire {
   readonly valid: boolean;
   readonly expiresAt: number;
   readonly sessionCookieName: string;
+  readonly verified: boolean;
 }
 
 export interface ConnectionStatusWire {
@@ -182,6 +183,8 @@ export function parseValidationResult(value: unknown): ValidationResultWire {
     valid: readBoolean(record, "valid"),
     expiresAt: readNumber(record, "expiresAt"),
     sessionCookieName: readString(record, "sessionCookieName"),
+    // Servers before 0.10 do not send the field.
+    verified: record.verified === undefined ? false : readBoolean(record, "verified"),
   };
 }
 

@@ -1,6 +1,103 @@
 use crate::domain::session::Cookie;
 use chrono::Utc;
 
+const KEEP_SIGNED_IN_NAVER: &str = "(() => { const box = document.getElementById('loginStay'); if (!box) { return false; } if (!box.checked) { box.click(); } return box.checked; })()";
+const KEEP_SIGNED_IN_MUNPIA: &str = "(() => { const box = document.getElementById('isAutoLogin'); if (!box) { return false; } if (!box.checked) { box.click(); } return box.checked; })()";
+
+/// A provider request used to check a stored session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SessionProbe {
+    pub url: &'static str,
+    pub check: SessionCheck,
+}
+
+/// How a probe answer shows whether the session is signed in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionCheck {
+    /// The page answers 2xx when signed in and redirects to a URL containing
+    /// `login_marker` when not.
+    PageRequiresLogin { login_marker: &'static str },
+    /// The login page answers 2xx (the form) when signed out and redirects
+    /// somewhere without `login_marker` when signed in.
+    LoginPageRedirectsAway { login_marker: &'static str },
+    /// The 2xx page declares the member number after `prefix`; 0 means guest.
+    MemberNumber { prefix: &'static str },
+}
+
+/// What the provider said about a stored session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionVerdict {
+    SignedIn,
+    SignedOut,
+    /// The answer did not match either shape (an outage, a bot challenge, a
+    /// changed page). Nothing is concluded from it.
+    Unknown(String),
+}
+
+/// The parts of a probe answer a [`SessionCheck`] reads.
+#[derive(Debug, Clone, Default)]
+pub struct ProbeAnswer {
+    pub status: u16,
+    pub location: Option<String>,
+    pub body: String,
+    pub set_cookies: Vec<Cookie>,
+}
+
+impl SessionCheck {
+    pub fn judge(&self, answer: &ProbeAnswer) -> SessionVerdict {
+        let redirect = (300..400).contains(&answer.status);
+        let ok = (200..300).contains(&answer.status);
+        let location = answer.location.as_deref().unwrap_or("");
+        match *self {
+            SessionCheck::PageRequiresLogin { login_marker } => {
+                if ok {
+                    SessionVerdict::SignedIn
+                } else if redirect && location.contains(login_marker) {
+                    SessionVerdict::SignedOut
+                } else {
+                    unknown(answer)
+                }
+            }
+            SessionCheck::LoginPageRedirectsAway { login_marker } => {
+                if ok {
+                    SessionVerdict::SignedOut
+                } else if redirect && !location.is_empty() && !location.contains(login_marker) {
+                    SessionVerdict::SignedIn
+                } else {
+                    unknown(answer)
+                }
+            }
+            SessionCheck::MemberNumber { prefix } => {
+                if !ok {
+                    return unknown(answer);
+                }
+                let Some(start) = answer.body.find(prefix) else {
+                    return unknown(answer);
+                };
+                let rest = answer.body[start + prefix.len()..].trim_start_matches(['"', '\'']);
+                let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+                match digits.parse::<u64>() {
+                    Ok(0) => SessionVerdict::SignedOut,
+                    Ok(_) => SessionVerdict::SignedIn,
+                    Err(_) => unknown(answer),
+                }
+            }
+        }
+    }
+}
+
+fn unknown(answer: &ProbeAnswer) -> SessionVerdict {
+    // Drop the query: redirect parameters can carry tokens.
+    SessionVerdict::Unknown(match answer.location.as_deref() {
+        Some(location) => format!(
+            "unexpected HTTP {} to {}",
+            answer.status,
+            location.split(['?', '#']).next().unwrap_or("")
+        ),
+        None => format!("unexpected HTTP {}", answer.status),
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Platform {
     Instagram,
@@ -50,17 +147,65 @@ impl Platform {
         }
     }
 
-    /// Script run once after the login page loads, for sites whose login form
-    /// is not shown by the page URL alone. Failures are ignored: the user can
-    /// still open the form by hand.
+    /// Script run once after the login page loads: opens a login form the URL
+    /// alone does not show, and turns on the site's "keep me signed in" box so
+    /// the session cookies outlive the browser. Failures are ignored: the user
+    /// can still do either by hand.
     pub fn login_page_script(&self) -> Option<&'static str> {
         match self {
             // novelpia.com/login/ renders the home page; the form is the
             // #member_login_modal dialog opened by member_login_modal_on().
+            // Its email login always issues the long-lived AUTOLOGIN cookie and
+            // has no keep-signed-in box.
             Platform::Novelpia => Some(
                 "(() => { if (typeof member_login_modal_on === 'function') { member_login_modal_on(); return true; } return false; })()",
             ),
-            Platform::Instagram | Platform::Threads | Platform::Naver | Platform::Munpia => None,
+            // "로그인 상태 유지" is off by default; without it NID_AUT and
+            // NID_SES are browser-session cookies. A click runs the page's own
+            // handler, which also flips the field value to "on".
+            Platform::Naver => Some(KEEP_SIGNED_IN_NAVER),
+            // "자동 로그인" is on by default; keep it on.
+            Platform::Munpia => Some(KEEP_SIGNED_IN_MUNPIA),
+            // Instagram's session cookie is long-lived without a choice.
+            Platform::Instagram | Platform::Threads => None,
+        }
+    }
+
+    /// Request whose answer tells whether the stored cookies are still signed
+    /// in at the provider, and how to read that answer.
+    pub fn session_probe(&self) -> SessionProbe {
+        match self {
+            // Signed-out requests redirect to /accounts/login/?next=…
+            Platform::Instagram | Platform::Threads => SessionProbe {
+                url: "https://www.instagram.com/accounts/edit/",
+                check: SessionCheck::PageRequiresLogin {
+                    login_marker: "/accounts/login",
+                },
+            },
+            // Signed-out requests redirect to nidlogin.login?mode=form and
+            // expire NID_AUT/NID_SES.
+            Platform::Naver => SessionProbe {
+                url: "https://nid.naver.com/user2/help/myInfo",
+                check: SessionCheck::PageRequiresLogin {
+                    login_marker: "nidlogin.login",
+                },
+            },
+            // Every page renders for guests; the page script declares
+            // `const mem_no = 0` for them and the member number otherwise.
+            Platform::Novelpia => SessionProbe {
+                url: "https://novelpia.com/",
+                check: SessionCheck::MemberNumber {
+                    prefix: "const mem_no = ",
+                },
+            },
+            // The login page shows the form to guests and redirects members to
+            // www.munpia.com, reissuing TOKEN on the way.
+            Platform::Munpia => SessionProbe {
+                url: "https://nssl.munpia.com/login",
+                check: SessionCheck::LoginPageRedirectsAway {
+                    login_marker: "/login",
+                },
+            },
         }
     }
 
@@ -300,15 +445,131 @@ mod tests {
     }
 
     #[test]
-    fn only_novelpia_opens_its_login_form_by_script() {
+    fn novelpia_script_opens_its_login_form() {
         let script = Platform::Novelpia
             .login_page_script()
             .expect("novelpia script");
         assert!(script.contains("member_login_modal_on()"));
         assert!(script.contains("typeof member_login_modal_on === 'function'"));
-        for platform in Platform::ALL.iter().filter(|p| **p != Platform::Novelpia) {
-            assert_eq!(platform.login_page_script(), None, "{platform:?}");
+    }
+
+    #[test]
+    fn keep_signed_in_scripts_click_only_unchecked_boxes() {
+        for (platform, id) in [
+            (Platform::Naver, "loginStay"),
+            (Platform::Munpia, "isAutoLogin"),
+        ] {
+            let script = platform.login_page_script().expect("script");
+            assert!(
+                script.contains(&format!("getElementById('{id}')")),
+                "{platform:?}"
+            );
+            assert!(
+                script.contains("if (!box.checked) { box.click(); }"),
+                "{platform:?}"
+            );
         }
+        assert_eq!(Platform::Instagram.login_page_script(), None);
+        assert_eq!(Platform::Threads.login_page_script(), None);
+    }
+
+    fn answer(status: u16, location: Option<&str>, body: &str) -> ProbeAnswer {
+        ProbeAnswer {
+            status,
+            location: location.map(str::to_string),
+            body: body.into(),
+            set_cookies: vec![],
+        }
+    }
+
+    #[test]
+    fn page_requiring_login_reads_200_as_signed_in_and_login_redirect_as_signed_out() {
+        let check = Platform::Instagram.session_probe().check;
+        assert_eq!(
+            check.judge(&answer(200, None, "")),
+            SessionVerdict::SignedIn
+        );
+        assert_eq!(
+            check.judge(&answer(
+                302,
+                Some("https://www.instagram.com/accounts/login/?next=x"),
+                ""
+            )),
+            SessionVerdict::SignedOut
+        );
+        let naver = Platform::Naver.session_probe().check;
+        assert_eq!(
+            naver.judge(&answer(
+                302,
+                Some("https://nid.naver.com/nidlogin.login?mode=form&url=x"),
+                ""
+            )),
+            SessionVerdict::SignedOut
+        );
+    }
+
+    #[test]
+    fn unexpected_answers_are_unknown_and_omit_the_query() {
+        let check = Platform::Instagram.session_probe().check;
+        let SessionVerdict::Unknown(message) = check.judge(&answer(
+            302,
+            Some("https://www.instagram.com/challenge/?token=secret"),
+            "",
+        )) else {
+            panic!("expected unknown");
+        };
+        assert!(message.contains("/challenge/"));
+        assert!(!message.contains("secret"));
+        assert!(matches!(
+            check.judge(&answer(503, None, "")),
+            SessionVerdict::Unknown(_)
+        ));
+    }
+
+    #[test]
+    fn munpia_login_page_redirecting_away_means_signed_in() {
+        let check = Platform::Munpia.session_probe().check;
+        assert_eq!(
+            check.judge(&answer(302, Some("https://www.munpia.com/"), "")),
+            SessionVerdict::SignedIn
+        );
+        assert_eq!(
+            check.judge(&answer(200, None, "<form>")),
+            SessionVerdict::SignedOut
+        );
+        assert!(matches!(
+            check.judge(&answer(
+                302,
+                Some("https://nssl.munpia.com/login?err=1"),
+                ""
+            )),
+            SessionVerdict::Unknown(_)
+        ));
+    }
+
+    #[test]
+    fn novelpia_member_number_tells_members_from_guests() {
+        let check = Platform::Novelpia.session_probe().check;
+        assert_eq!(
+            check.judge(&answer(200, None, "x; const mem_no = 2954617; y")),
+            SessionVerdict::SignedIn
+        );
+        assert_eq!(
+            check.judge(&answer(200, None, "const mem_no = \"2954617\";")),
+            SessionVerdict::SignedIn
+        );
+        assert_eq!(
+            check.judge(&answer(200, None, "const mem_no = 0;")),
+            SessionVerdict::SignedOut
+        );
+        assert!(matches!(
+            check.judge(&answer(200, None, "no marker")),
+            SessionVerdict::Unknown(_)
+        ));
+        assert!(matches!(
+            check.judge(&answer(500, None, "const mem_no = 1;")),
+            SessionVerdict::Unknown(_)
+        ));
     }
 
     #[test]

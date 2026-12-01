@@ -4,7 +4,8 @@ pub mod auth;
 pub mod credential;
 pub mod platform;
 pub mod session;
+pub mod set_cookie;
 
 pub use credential::Credential;
-pub use platform::Platform;
+pub use platform::{Platform, ProbeAnswer, SessionCheck, SessionProbe, SessionVerdict};
 pub use session::{Cookie, Session, SessionState};

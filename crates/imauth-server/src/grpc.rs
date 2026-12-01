@@ -282,6 +282,7 @@ impl SessionService for SessionGrpcService {
             valid: outcome.valid,
             expires_at: outcome.expires_at,
             session_cookie_name: platform.session_cookie_name().to_string(),
+            verified: outcome.verified,
         }))
     }
 

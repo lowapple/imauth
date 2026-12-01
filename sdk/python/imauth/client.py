@@ -138,7 +138,11 @@ class ImauthClient:
         return resp.content
 
     def validate_session(self, platform: Platform) -> bool:
-        """Return True if a session cookie for the platform is present."""
+        """Return True if the platform session is signed in.
+
+        The server asks the provider and falls back to the stored session
+        cookie when the provider cannot be reached.
+        """
         return self.validate_session_details(platform).valid
 
     def validate_session_details(self, platform: Platform) -> SessionValidation:
@@ -150,6 +154,7 @@ class ImauthClient:
             valid=bool(resp.valid),
             expires_at=resp.expires_at,
             session_cookie_name=resp.session_cookie_name,
+            verified=bool(resp.verified),
         )
 
     def get_connection_status(self) -> dict[str, bool]:
