@@ -326,10 +326,18 @@ impl BrowserFetchUseCase {
                     format!("{} did not finish loading", without_query(url))
                 }));
             }
-            if want == Want::File {
-                if let Some(file) = page.take_file().await? {
-                    return Ok(Some(file));
-                }
+            if let Some(file) = page.take_file().await? {
+                // A navigation the guard read as a file never shows a
+                // document, so a page load that ends with one (a referer that
+                // is itself a download link) would otherwise wait out its
+                // whole budget. Only a file load may return it.
+                return match want {
+                    Want::File => Ok(Some(file)),
+                    Want::Page => Err(ImauthError::FetchFailed(format!(
+                        "{} answered with a file, not a page",
+                        without_query(url)
+                    ))),
+                };
             }
             let state = match page.state().await {
                 Ok(state) => state,

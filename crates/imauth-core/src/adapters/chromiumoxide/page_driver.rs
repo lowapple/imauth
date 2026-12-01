@@ -219,6 +219,12 @@ impl PageDriver for ChromiumOxidePageDriver {
             shared.http_status = None;
             shared.navigation_pending = true;
             shared.navigation_error = None;
+            // Whatever the previous navigation captured, blocked, or asked
+            // belongs to it; this one starts from a clean slate (a file the
+            // previous load left must not answer this one).
+            shared.file = None;
+            shared.blocked_url = None;
+            shared.dialog = None;
         }
         let mut params = NavigateParams::new(url);
         params.referrer = referrer;

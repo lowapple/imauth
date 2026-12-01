@@ -553,6 +553,36 @@ async fn a_page_instead_of_a_file_fails_with_what_the_site_said() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn a_referer_that_answers_with_a_file_fails_instead_of_waiting() {
+    let h = harness(FetchLimits::default());
+    {
+        // The referer is itself a download link: the guard reads it as a file
+        // and no page is ever shown for it.
+        let mut w = h.world.lock().unwrap();
+        w.on_navigate = Some(Box::new(|w, url| {
+            w.file = Some(Ok(zip(url)));
+        }));
+    }
+    let (tx, _rx) = channel();
+
+    let error = h
+        .fetch
+        .fetch_attachment(Platform::Cineaste, DOWNLOAD, Some(POST), &tx)
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(&error, ImauthError::FetchFailed(message)
+            if message.contains("file, not a page")
+                && message.contains("bbs/board.php")
+                && !message.contains("wr_id")),
+        "{error}"
+    );
+    // The attachment URL itself was never opened.
+    assert_eq!(h.world.lock().unwrap().navigations.len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
 async fn an_oversized_file_is_reported() {
     let h = harness(FetchLimits::default());
     h.world.lock().unwrap().on_navigate = Some(Box::new(|w, _url| {
