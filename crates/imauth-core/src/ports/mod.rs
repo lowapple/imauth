@@ -2,4 +2,5 @@
 
 pub mod browser;
 pub mod encryption;
+pub mod provider;
 pub mod repository;

@@ -14,12 +14,15 @@ use imauth_core::{
         },
         credentials::{DeleteCredentialUseCase, GetCredentialUseCase, SaveCredentialUseCase},
         login::LoginUseCase,
+        session_check::CheckSessionUseCase,
         status::{CancelSessionUseCase, GetStatusUseCase},
         AppContainer,
     },
     config::Config,
     domain::session::Cookie,
+    domain::{Platform, ProbeAnswer, SessionCheck},
     ports::browser::{BrowserSession, BrowserSessionFactory, PageDriver},
+    ports::provider::ProviderClient,
     ImauthError,
 };
 use imauth_proto::generated::v1::{
@@ -169,6 +172,38 @@ impl BrowserSessionFactory for RejectingBrowserFactory {
     }
 }
 
+/// Answers every session probe the way the provider answers a signed-in
+/// session, so tests never reach the network.
+pub struct SignedInProvider;
+
+#[async_trait::async_trait]
+impl ProviderClient for SignedInProvider {
+    async fn get(&self, url: &str, _cookies: &[Cookie]) -> imauth_core::Result<ProbeAnswer> {
+        let check = Platform::ALL
+            .iter()
+            .map(|platform| platform.session_probe())
+            .find(|probe| probe.url == url)
+            .map(|probe| probe.check)
+            .ok_or_else(|| ImauthError::Provider(format!("unexpected probe {url}")))?;
+        Ok(match check {
+            SessionCheck::PageRequiresLogin { .. } => ProbeAnswer {
+                status: 200,
+                ..ProbeAnswer::default()
+            },
+            SessionCheck::LoginPageRedirectsAway { .. } => ProbeAnswer {
+                status: 302,
+                location: Some("https://www.munpia.com/".into()),
+                ..ProbeAnswer::default()
+            },
+            SessionCheck::MemberNumber { prefix } => ProbeAnswer {
+                status: 200,
+                body: format!("{prefix}1;"),
+                ..ProbeAnswer::default()
+            },
+        })
+    }
+}
+
 pub async fn test_context() -> TestContext {
     test_context_with_browser(Arc::new(RejectingBrowserFactory), Duration::from_secs(300)).await
 }
@@ -190,6 +225,11 @@ pub async fn test_context_with_browser(
     );
     let credentials: Arc<dyn imauth_core::ports::repository::CredentialRepository> =
         Arc::new(SqliteCredentialRepository::new(pool.clone(), encryption));
+    let check_session = Arc::new(CheckSessionUseCase::new(
+        cookies.clone(),
+        Arc::new(SignedInProvider),
+        Duration::from_secs(300),
+    ));
     let container = AppContainer {
         config,
         login: Arc::new(LoginUseCase::new(
@@ -201,8 +241,9 @@ pub async fn test_context_with_browser(
         get_cookies: Arc::new(GetCookiesUseCase::new(cookies.clone())),
         update_cookies: Arc::new(UpdateCookiesUseCase::new(cookies.clone())),
         export_netscape: Arc::new(ExportNetscapeUseCase::new(cookies.clone())),
-        validate_session: Arc::new(ValidateSessionUseCase::new(cookies.clone())),
-        get_connection_status: Arc::new(GetConnectionStatusUseCase::new(cookies)),
+        validate_session: Arc::new(ValidateSessionUseCase::new(check_session.clone())),
+        get_connection_status: Arc::new(GetConnectionStatusUseCase::new(check_session.clone())),
+        check_session,
         save_credential: Arc::new(SaveCredentialUseCase::new(credentials.clone())),
         get_credential: Arc::new(GetCredentialUseCase::new(credentials.clone())),
         delete_credential: Arc::new(DeleteCredentialUseCase::new(credentials)),

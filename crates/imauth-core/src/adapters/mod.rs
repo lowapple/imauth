@@ -2,4 +2,5 @@
 
 pub mod aes_gcm;
 pub mod chromiumoxide;
+pub mod http;
 pub mod sqlite;

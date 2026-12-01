@@ -23,7 +23,7 @@ from imauth.v1 import common_pb2 as imauth_dot_v1_dot_common__pb2
 
 
 DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(
-    b'\n\x17imauth/v1/session.proto\x12\timauth.v1\x1a\x16imauth/v1/common.proto"K\n\x11GetCookiesRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform\x12\x0f\n\x07\x64omains\x18\x02 \x03(\t"0\n\nCookieList\x12"\n\x07\x63ookies\x18\x01 \x03(\x0b\x32\x11.imauth.v1.Cookie"g\n\x14UpdateCookiesRequest\x12%\n\x08platform\x18\x02 \x01(\x0e\x32\x13.imauth.v1.Platform\x12"\n\x07\x63ookies\x18\x03 \x03(\x0b\x32\x11.imauth.v1.CookieJ\x04\x08\x01\x10\x02"6\n\rExportRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform"!\n\x0eNetscapeExport\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t"8\n\x0fValidateRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform"R\n\x10ValidationResult\x12\r\n\x05valid\x18\x01 \x01(\x08\x12\x12\n\nexpires_at\x18\x02 \x01(\x03\x12\x1b\n\x13session_cookie_name\x18\x03 \x01(\t"\x89\x01\n\x13\x43onnectionStatusMap\x12@\n\tplatforms\x18\x01 \x03(\x0b\x32-.imauth.v1.ConnectionStatusMap.PlatformsEntry\x1a\x30\n\x0ePlatformsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x08:\x02\x38\x01\x32\xf8\x02\n\x0eSessionService\x12\x41\n\nGetCookies\x12\x1c.imauth.v1.GetCookiesRequest\x1a\x15.imauth.v1.CookieList\x12G\n\rUpdateCookies\x12\x1f.imauth.v1.UpdateCookiesRequest\x1a\x15.imauth.v1.CookieList\x12\x45\n\x0e\x45xportNetscape\x12\x18.imauth.v1.ExportRequest\x1a\x19.imauth.v1.NetscapeExport\x12J\n\x0fValidateSession\x12\x1a.imauth.v1.ValidateRequest\x1a\x1b.imauth.v1.ValidationResult\x12G\n\x13GetConnectionStatus\x12\x10.imauth.v1.Empty\x1a\x1e.imauth.v1.ConnectionStatusMapb\x06proto3'
+    b'\n\x17imauth/v1/session.proto\x12\timauth.v1\x1a\x16imauth/v1/common.proto"K\n\x11GetCookiesRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform\x12\x0f\n\x07\x64omains\x18\x02 \x03(\t"0\n\nCookieList\x12"\n\x07\x63ookies\x18\x01 \x03(\x0b\x32\x11.imauth.v1.Cookie"g\n\x14UpdateCookiesRequest\x12%\n\x08platform\x18\x02 \x01(\x0e\x32\x13.imauth.v1.Platform\x12"\n\x07\x63ookies\x18\x03 \x03(\x0b\x32\x11.imauth.v1.CookieJ\x04\x08\x01\x10\x02"6\n\rExportRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform"!\n\x0eNetscapeExport\x12\x0f\n\x07\x63ontent\x18\x01 \x01(\t"8\n\x0fValidateRequest\x12%\n\x08platform\x18\x01 \x01(\x0e\x32\x13.imauth.v1.Platform"d\n\x10ValidationResult\x12\r\n\x05valid\x18\x01 \x01(\x08\x12\x12\n\nexpires_at\x18\x02 \x01(\x03\x12\x1b\n\x13session_cookie_name\x18\x03 \x01(\t\x12\x10\n\x08verified\x18\x04 \x01(\x08"\x89\x01\n\x13\x43onnectionStatusMap\x12@\n\tplatforms\x18\x01 \x03(\x0b\x32-.imauth.v1.ConnectionStatusMap.PlatformsEntry\x1a\x30\n\x0ePlatformsEntry\x12\x0b\n\x03key\x18\x01 \x01(\t\x12\r\n\x05value\x18\x02 \x01(\x08:\x02\x38\x01\x32\xf8\x02\n\x0eSessionService\x12\x41\n\nGetCookies\x12\x1c.imauth.v1.GetCookiesRequest\x1a\x15.imauth.v1.CookieList\x12G\n\rUpdateCookies\x12\x1f.imauth.v1.UpdateCookiesRequest\x1a\x15.imauth.v1.CookieList\x12\x45\n\x0e\x45xportNetscape\x12\x18.imauth.v1.ExportRequest\x1a\x19.imauth.v1.NetscapeExport\x12J\n\x0fValidateSession\x12\x1a.imauth.v1.ValidateRequest\x1a\x1b.imauth.v1.ValidationResult\x12G\n\x13GetConnectionStatus\x12\x10.imauth.v1.Empty\x1a\x1e.imauth.v1.ConnectionStatusMapb\x06proto3'
 )
 
 _globals = globals()
@@ -46,11 +46,11 @@ if not _descriptor._USE_C_DESCRIPTORS:
     _globals["_VALIDATEREQUEST"]._serialized_start = 385
     _globals["_VALIDATEREQUEST"]._serialized_end = 441
     _globals["_VALIDATIONRESULT"]._serialized_start = 443
-    _globals["_VALIDATIONRESULT"]._serialized_end = 525
-    _globals["_CONNECTIONSTATUSMAP"]._serialized_start = 528
-    _globals["_CONNECTIONSTATUSMAP"]._serialized_end = 665
-    _globals["_CONNECTIONSTATUSMAP_PLATFORMSENTRY"]._serialized_start = 617
-    _globals["_CONNECTIONSTATUSMAP_PLATFORMSENTRY"]._serialized_end = 665
-    _globals["_SESSIONSERVICE"]._serialized_start = 668
-    _globals["_SESSIONSERVICE"]._serialized_end = 1044
+    _globals["_VALIDATIONRESULT"]._serialized_end = 543
+    _globals["_CONNECTIONSTATUSMAP"]._serialized_start = 546
+    _globals["_CONNECTIONSTATUSMAP"]._serialized_end = 683
+    _globals["_CONNECTIONSTATUSMAP_PLATFORMSENTRY"]._serialized_start = 635
+    _globals["_CONNECTIONSTATUSMAP_PLATFORMSENTRY"]._serialized_end = 683
+    _globals["_SESSIONSERVICE"]._serialized_start = 686
+    _globals["_SESSIONSERVICE"]._serialized_end = 1062
 # @@protoc_insertion_point(module_scope)

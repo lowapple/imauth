@@ -48,14 +48,16 @@ class ValidateRequest(_message.Message):
     def __init__(self, platform: _Optional[_Union[_common_pb2.Platform, str]] = ...) -> None: ...
 
 class ValidationResult(_message.Message):
-    __slots__ = ("valid", "expires_at", "session_cookie_name")
+    __slots__ = ("valid", "expires_at", "session_cookie_name", "verified")
     VALID_FIELD_NUMBER: _ClassVar[int]
     EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     SESSION_COOKIE_NAME_FIELD_NUMBER: _ClassVar[int]
+    VERIFIED_FIELD_NUMBER: _ClassVar[int]
     valid: bool
     expires_at: int
     session_cookie_name: str
-    def __init__(self, valid: bool = ..., expires_at: _Optional[int] = ..., session_cookie_name: _Optional[str] = ...) -> None: ...
+    verified: bool
+    def __init__(self, valid: bool = ..., expires_at: _Optional[int] = ..., session_cookie_name: _Optional[str] = ..., verified: bool = ...) -> None: ...
 
 class ConnectionStatusMap(_message.Message):
     __slots__ = ("platforms",)

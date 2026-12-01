@@ -177,6 +177,7 @@ def test_validate_session_details_preserves_response_fields():
         valid=True,
         expires_at=1_900_000_000,
         session_cookie_name="sessionid",
+        verified=True,
     )
 
     with patch.object(
@@ -191,6 +192,7 @@ def test_validate_session_details_preserves_response_fields():
         "valid": True,
         "expires_at": 1_900_000_000,
         "session_cookie_name": "sessionid",
+        "verified": True,
     }
     assert valid is True
 

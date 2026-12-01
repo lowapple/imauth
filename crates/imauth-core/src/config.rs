@@ -36,6 +36,26 @@ pub struct BrowserConfig {
     pub max_pending_logins: usize,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionConfig {
+    /// How often stored sessions are checked with their provider, which also
+    /// keeps the cookies the provider reissues. 0 turns the refresh off.
+    #[serde(default = "default_session_refresh_interval_secs")]
+    pub refresh_interval_secs: u64,
+}
+
+impl Default for SessionConfig {
+    fn default() -> Self {
+        Self {
+            refresh_interval_secs: default_session_refresh_interval_secs(),
+        }
+    }
+}
+
+fn default_session_refresh_interval_secs() -> u64 {
+    6 * 60 * 60
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct StorageConfig {
     #[serde(default = "default_data_dir")]
@@ -57,6 +77,8 @@ pub struct Config {
     pub storage: StorageConfig,
     #[serde(default)]
     pub security: SecurityConfig,
+    #[serde(default)]
+    pub session: SessionConfig,
 }
 
 fn default_grpc_addr() -> String {
@@ -132,6 +154,7 @@ impl Default for Config {
             security: SecurityConfig {
                 encryption_key: None,
             },
+            session: SessionConfig::default(),
         }
     }
 }
@@ -200,6 +223,11 @@ impl Config {
                 if let Ok(seconds) = value.parse() {
                     *setting = seconds;
                 }
+            }
+        }
+        if let Ok(value) = std::env::var("IMAUTH_SESSION_REFRESH_INTERVAL_SECS") {
+            if let Ok(seconds) = value.parse() {
+                self.session.refresh_interval_secs = seconds;
             }
         }
         if let Ok(value) = std::env::var("IMAUTH_MAX_PENDING_LOGINS") {
@@ -329,6 +357,7 @@ mod tests {
             "IMAUTH_CDP_CONNECT_TIMEOUT_SECS",
             "IMAUTH_PAGE_TIMEOUT_SECS",
             "IMAUTH_MAX_PENDING_LOGINS",
+            "IMAUTH_SESSION_REFRESH_INTERVAL_SECS",
         ] {
             std::env::remove_var(k);
         }
@@ -342,6 +371,23 @@ mod tests {
         assert_eq!(cfg.browser.page_timeout_secs, 30);
         assert_eq!(cfg.browser.login_timeout_secs, 300);
         assert_eq!(cfg.browser.max_pending_logins, 8);
+        assert_eq!(cfg.session.refresh_interval_secs, 6 * 60 * 60);
+    }
+
+    #[test]
+    fn session_refresh_interval_env_overrides_and_zero_disables() {
+        let _guard = lock_env();
+        clear_env();
+
+        std::env::set_var("IMAUTH_SESSION_REFRESH_INTERVAL_SECS", "0");
+        assert_eq!(Config::from_env().session.refresh_interval_secs, 0);
+        std::env::set_var("IMAUTH_SESSION_REFRESH_INTERVAL_SECS", "not-a-number");
+        assert_eq!(
+            Config::from_env().session.refresh_interval_secs,
+            6 * 60 * 60
+        );
+
+        clear_env();
     }
 
     #[test]

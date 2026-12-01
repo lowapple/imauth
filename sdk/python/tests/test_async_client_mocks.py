@@ -105,6 +105,7 @@ def test_async_validate_session_details():
             valid=True,
             expires_at=1_900_000_000,
             session_cookie_name="sessionid",
+            verified=True,
         )
     )
 
@@ -117,6 +118,7 @@ def test_async_validate_session_details():
     details = anyio.run(run)
     assert details.expires_at == 1_900_000_000
     assert details.session_cookie_name == "sessionid"
+    assert details.verified is True
 
 
 def test_async_get_cookies_maps_unavailable_to_connection_error():

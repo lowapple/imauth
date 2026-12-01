@@ -41,6 +41,9 @@ export interface SessionValidation {
   readonly valid: boolean;
   readonly expiresAt: number;
   readonly sessionCookieName: string;
+  /** True when the provider itself confirmed `valid`; false when it could not
+   * be asked and `valid` only reflects the stored session cookie. */
+  readonly verified: boolean;
 }
 
 export interface CredentialInfo {

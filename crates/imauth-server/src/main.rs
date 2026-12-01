@@ -68,6 +68,45 @@ async fn shutdown_signal() -> std::io::Result<()> {
     tokio::signal::ctrl_c().await
 }
 
+/// Checks stored sessions with their providers on a fixed interval so the
+/// providers reissue expiring cookies and dead sessions show up as such.
+fn spawn_session_refresh(container: Arc<AppContainer>) {
+    let seconds = container.config.session.refresh_interval_secs;
+    if seconds == 0 {
+        tracing::info!("session refresh disabled");
+        return;
+    }
+    let period = std::time::Duration::from_secs(seconds);
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(period);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            interval.tick().await;
+            for (platform, result) in container.check_session.refresh_all().await {
+                match result {
+                    Ok(status) if status.verified => tracing::info!(
+                        platform = platform.as_str(),
+                        valid = status.valid,
+                        expires_at = status.expires_at,
+                        "session refreshed"
+                    ),
+                    Ok(status) if status.detail.is_none() => {}
+                    Ok(status) => tracing::warn!(
+                        platform = platform.as_str(),
+                        detail = status.detail.as_deref().unwrap_or(""),
+                        "session refresh inconclusive"
+                    ),
+                    Err(error) => tracing::warn!(
+                        platform = platform.as_str(),
+                        %error,
+                        "session refresh failed"
+                    ),
+                }
+            }
+        }
+    });
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     install_crypto_provider()?;
@@ -95,6 +134,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let identity = load_server_identity(&cfg)?;
 
             let container = Arc::new(AppContainer::from_config(cfg.clone()).await?);
+            spawn_session_refresh(container.clone());
 
             tracing::info!("Starting imauth gRPC server on {}", addr);
 

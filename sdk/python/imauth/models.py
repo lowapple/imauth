@@ -53,3 +53,6 @@ class SessionValidation(BaseModel):
     valid: bool
     expires_at: int
     session_cookie_name: str
+    # True when the provider itself confirmed ``valid``; False when it could
+    # not be asked and ``valid`` only reflects the stored session cookie.
+    verified: bool = False
