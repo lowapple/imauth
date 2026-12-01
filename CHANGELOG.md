@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
 ### 추가
 - 씨네스트(`Platform::Cineaste`, proto `PLATFORM_CINEASTE = 6`) 로그인. 로그인 페이지(`cineaste.co.kr/bbs/login.php`)가 열리면 "자동로그인"(`#login_auto_login`)을 켠다. 그누보드의 클릭 처리기는 `confirm()` 대화상자를 띄우므로 칸을 직접 켠다. 세션 쿠키는 그누보드가 `md5("ck_auto")` 이름으로 저장하는 자동로그인 키 `a3e94372a6379bc1ae3698dfdf38595b`다. 실제 로그인 화면은 `datasource/records/cineaste.co.kr-20261201_105537`에 기록했다.
 - 씨네스트 세션 확인은 브라우저로 한다(`ProbeVia::Browser`, `SessionCheck::PageMarkers`). 일반 HTTP 요청은 Cloudflare Turnstile 봇 검사(HTTP 403)에 막히므로 imauth 브라우저로 홈 페이지를 열어 로그아웃 링크가 있는지 본다.
