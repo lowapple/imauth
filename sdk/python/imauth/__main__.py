@@ -151,7 +151,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--domain", action="append", help="filter by domain (repeatable)")
     p.set_defaults(func=_cmd_cookies)
 
-    p = sub.add_parser("validate", help="check whether a platform session is present")
+    p = sub.add_parser(
+        "validate",
+        help="check whether a platform session is signed in (asks the provider)",
+    )
     _platform_arg(p)
     p.set_defaults(func=_cmd_validate)
 
