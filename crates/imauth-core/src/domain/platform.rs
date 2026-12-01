@@ -3,9 +3,6 @@ use chrono::Utc;
 
 const KEEP_SIGNED_IN_NAVER: &str = "(() => { const box = document.getElementById('loginStay'); if (!box) { return false; } if (!box.checked) { box.click(); } return box.checked; })()";
 const KEEP_SIGNED_IN_MUNPIA: &str = "(() => { const box = document.getElementById('isAutoLogin'); if (!box) { return false; } if (!box.checked) { box.click(); } return box.checked; })()";
-// Gnuboard's click handler asks confirm() before checking "자동로그인"; a
-// dialog would block the page, so the box is set directly.
-const KEEP_SIGNED_IN_CINEASTE: &str = "(() => { const box = document.getElementById('login_auto_login'); if (!box) { return false; } box.checked = true; return box.checked; })()";
 /// Gnuboard stores cookies under md5(name); this is md5("ck_auto"), the
 /// auto-login key issued only when "자동로그인" is on.
 const CINEASTE_AUTO_LOGIN_COOKIE: &str = "a3e94372a6379bc1ae3698dfdf38595b";
@@ -223,11 +220,9 @@ impl Platform {
             Platform::Naver => Some(KEEP_SIGNED_IN_NAVER),
             // "자동 로그인" is on by default; keep it on.
             Platform::Munpia => Some(KEEP_SIGNED_IN_MUNPIA),
-            // "자동로그인" is off by default; without it Gnuboard keeps the
-            // login only in the PHP session, which ends with the browser.
-            Platform::Cineaste => Some(KEEP_SIGNED_IN_CINEASTE),
-            // Instagram's session cookie is long-lived without a choice.
-            Platform::Instagram | Platform::Threads => None,
+            // Cineaste's form may arrive after a browser challenge. Its
+            // script is installed before navigation and initializes the form.
+            Platform::Cineaste | Platform::Instagram | Platform::Threads => None,
         }
     }
 

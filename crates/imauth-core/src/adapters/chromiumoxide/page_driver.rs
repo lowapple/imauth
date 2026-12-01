@@ -177,6 +177,24 @@ impl PageDriver for ChromiumOxidePageDriver {
         .map_err(|_| ImauthError::Browser("run_script timed out".into()))?
     }
 
+    async fn add_init_script(&self, script: &str) -> Result<()> {
+        tokio::time::timeout(
+            SCRIPT_TIMEOUT,
+            run_while_connected(self.disconnected.clone(), async {
+                self.live_page("add_init_script")
+                    .await?
+                    .add_init_script(script)
+                    .await
+                    .map_err(|_| {
+                        ImauthError::Browser("Login setup script registration failed".into())
+                    })?;
+                Ok(())
+            }),
+        )
+        .await
+        .map_err(|_| ImauthError::Browser("Login setup script registration timed out".into()))?
+    }
+
     async fn login_action(&self, expression: &str) -> Result<String> {
         let failed = || ImauthError::Browser("Browser login action failed".into());
         tokio::time::timeout(

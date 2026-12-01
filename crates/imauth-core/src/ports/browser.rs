@@ -72,8 +72,7 @@ pub trait BrowserSession: Send + Sync {
 }
 
 /// Page-level interactions needed for user-driven login.
-/// Reduced from the full automation set: navigate, read cookies, and run a
-/// provider's one-off login page script.
+/// Navigate, read cookies, and prepare the provider's login page.
 #[cfg_attr(test, mockall::automock)]
 #[async_trait]
 pub trait PageDriver: Send + Sync {
@@ -84,6 +83,10 @@ pub trait PageDriver: Send + Sync {
     /// Evaluates a JavaScript expression in the page (for example to open a
     /// login dialog). The result is discarded.
     async fn run_script(&self, expression: &str) -> Result<()>;
+    /// Registers a provider script for each document in this login page.
+    async fn add_init_script(&self, _script: &str) -> Result<()> {
+        unsupported("add_init_script")
+    }
     /// Evaluate a login action and suppress browser error details containing the expression.
     async fn login_action(&self, _expression: &str) -> Result<String> {
         Err(crate::ImauthError::Browser(

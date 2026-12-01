@@ -159,6 +159,18 @@ impl LoginUseCase {
             Some(format!("Opening {} login page...", platform.as_str())),
         );
         preparation.run(self.sessions.update(session)).await?;
+        if platform == Platform::Cineaste {
+            match preparation
+                .run(page.add_init_script(include_str!("login/cineaste.js")))
+                .await
+            {
+                Ok(()) => {}
+                Err(LoginFailure::Operation(error)) => {
+                    tracing::warn!(%error, "Cineaste login setup script failed");
+                }
+                Err(failure) => return Err(failure),
+            }
+        }
         preparation
             .run(page.navigate(platform.login_url(), self.page_timeout.as_secs()))
             .await?;
