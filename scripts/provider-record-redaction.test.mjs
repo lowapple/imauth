@@ -126,3 +126,23 @@ test("redacts Gnuboard member identifiers", () => {
   assert.ok(!redacted.includes("Nick"));
   assert.ok(redacted.includes("member_image/[REDACTED].gif"));
 });
+
+test("redacts account numbers in query strings, JSON keys, and cookie names", () => {
+  const url = redactUrl("https://novelpia.com/proc/payment?cmd=check&mem_no=4013944&_=1796107879408");
+  assert.match(url, /mem_no=%5BREDACTED%5D/);
+  assert.match(url, /cmd=check/);
+  assert.match(url, /_=1796107879408/);
+  assert.deepEqual(
+    redactQueryParameters([{ name: "mem_no", value: "4013944" }, { name: "cmd", value: "check" }]),
+    [{ name: "mem_no", value: "[REDACTED]" }, { name: "cmd", value: "check" }],
+  );
+  assert.deepEqual(redactValue({ member_id: 4013944, user_no: "1", memo: "x" }), {
+    member_id: "[REDACTED]", user_no: "[REDACTED]", memo: "x",
+  });
+  const [cookie, analytics] = redactValue([
+    { name: "is_member_4013944_gift_trial_emoticon", value: "1", domain: ".novelpia.com" },
+    { name: "_ga_X2P0SJ3118", value: "x", domain: ".novelpia.com" },
+  ]);
+  assert.equal(cookie.name, "is_member_[REDACTED]_gift_trial_emoticon");
+  assert.equal(analytics.name, "_ga_X2P0SJ3118");
+});

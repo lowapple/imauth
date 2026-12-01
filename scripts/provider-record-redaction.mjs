@@ -1,5 +1,8 @@
 const REDACTED = "[REDACTED]";
 const SENSITIVE_KEY = /(?:authorization|proxy-authorization|cookie|set-cookie|password|passwd|passcode|secret|token|api[-_]?key|client[-_]?secret|access[-_]?key|session|csrf|xsrf|oauth|code|state)/i;
+// Account identifiers: Novelpia's mem_no, Gnuboard's mb_id, and the usual
+// member/user ID and number spellings.
+const ACCOUNT_KEY = /(?:^|[^a-z])(?:mem(?:ber)?|mb|user)[-_]?(?:no|id|idx|srl|num)(?:$|[^a-z])/i;
 const URL_KEY = /(?:code|state|token|secret|password|session|key|auth|ticket|credential|nonce)/i;
 // Form fields carry what the user typed and what challenges answered:
 // captcha responses (cf-turnstile-response, g-recaptcha-response) and account
@@ -40,7 +43,7 @@ export function redactUrl(value, report) {
   try {
     const url = new URL(value);
     for (const key of [...url.searchParams.keys()]) {
-      if (URL_KEY.test(key)) {
+      if (URL_KEY.test(key) || ACCOUNT_KEY.test(key)) {
         url.searchParams.set(key, REDACTED);
         report?.redacted("query", key);
       }
@@ -53,7 +56,7 @@ export function redactUrl(value, report) {
 
 export function redactQueryParameters(parameters, report) {
   return (parameters ?? []).map(({ name, value }) => {
-    if (URL_KEY.test(name)) {
+    if (URL_KEY.test(name) || ACCOUNT_KEY.test(name)) {
       report?.redacted("query", name);
       return { name, value: REDACTED };
     }
@@ -141,7 +144,7 @@ export function redactHtml(html, report) {
 
 export function redactValue(value, report, key = "") {
   if (typeof value === "string" && /url$/i.test(key)) return redactUrl(value, report);
-  if (SENSITIVE_KEY.test(key)) {
+  if (SENSITIVE_KEY.test(key) || ACCOUNT_KEY.test(key)) {
     report?.redacted("json", key);
     return REDACTED;
   }
@@ -152,7 +155,11 @@ export function redactValue(value, report, key = "") {
       return Object.fromEntries(
         Object.entries(value).map(([childKey, child]) => [
           childKey,
-          childKey === "value" ? REDACTED : redactValue(child, report, childKey),
+          childKey === "value"
+            ? REDACTED
+            : childKey === "name"
+              ? redactCookieName(String(child), report)
+              : redactValue(child, report, childKey),
         ]),
       );
     }
@@ -161,6 +168,14 @@ export function redactValue(value, report, key = "") {
     );
   }
   return typeof value === "string" ? redactString(value, report) : value;
+}
+
+// Some sites name cookies after the account (`is_member_4013944_...`); a
+// separated run of five or more digits is treated as an account number.
+function redactCookieName(name, report) {
+  const redacted = name.replace(/(?<=^|[_.-])\d{5,}(?=$|[_.-])/g, REDACTED);
+  if (redacted !== name) report?.redacted("cookie-name", "account number");
+  return redacted;
 }
 
 export function redactString(value, report) {
