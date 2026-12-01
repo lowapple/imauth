@@ -5,7 +5,7 @@ use imauth_proto::generated::v1::{
     auth_service_client::AuthServiceClient, credential_service_client::CredentialServiceClient,
     session_service_client::SessionServiceClient, AuthStatus, CancelRequest,
     DeleteCredentialRequest, Empty, ExportRequest, GetCookiesRequest, GetCredentialRequest,
-    LoginRequest, SaveCredentialRequest, StatusRequest, ValidateRequest,
+    LoginRequest, SaveCredentialRequest, StatusRequest, ValidateRequest, ValidationResult,
 };
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -85,9 +85,7 @@ pub(crate) async fn run(
                 )?)
                 .await?
                 .into_inner();
-            println!("Valid: {}", response.valid);
-            println!("Session cookie: {}", response.session_cookie_name);
-            println!("Expires at: {}", response.expires_at);
+            print!("{}", format_validation(&response));
         }
         Commands::Connections => {
             let mut client = SessionServiceClient::new(channel);
@@ -182,4 +180,32 @@ pub(crate) async fn run(
         Commands::Provider { .. } => return Err("Provider commands must run locally".into()),
     }
     Ok(())
+}
+
+/// `Verified` tells whether the provider itself answered; when false, `Valid`
+/// only reflects the stored session cookie.
+fn format_validation(result: &ValidationResult) -> String {
+    format!(
+        "Valid: {}\nVerified by provider: {}\nSession cookie: {}\nExpires at: {}\n",
+        result.valid, result.verified, result.session_cookie_name, result.expires_at
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validation_output_shows_whether_the_provider_answered() {
+        let result = ValidationResult {
+            valid: true,
+            expires_at: 1_830_646_536,
+            session_cookie_name: "TOKEN".into(),
+            verified: false,
+        };
+        assert_eq!(
+            format_validation(&result),
+            "Valid: true\nVerified by provider: false\nSession cookie: TOKEN\nExpires at: 1830646536\n"
+        );
+    }
 }

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- `imauth validate` prints `Verified by provider`, so the CLI shows whether the provider answered or the result only reflects the stored cookie.
+
 ## [0.10.0] - 2026-12-01
 
 ### Added

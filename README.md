@@ -243,7 +243,7 @@ export IMAUTH_URL=localhost:6100
 export IMAUTH_API_KEY=<key>
 
 uvx --from "$WHL" imauth login --platform naver        # stream login events (JSON)
-uvx --from "$WHL" imauth validate --platform naver     # exit 0 if session present
+uvx --from "$WHL" imauth validate --platform naver     # exit 0 if signed in; "verified" says the provider answered
 uvx --from "$WHL" imauth connections                   # status of all platforms
 uvx --from "$WHL" imauth --help                         # full command list
 ```
