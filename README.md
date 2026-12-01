@@ -125,7 +125,9 @@ Chrome을 띄우지 않고 supervisor만 확인한다. 마지막 CDP 연결이 �
   돌려준다. `FetchAttachment(platform, url, referer_url)`는 `referer_url`이 있으면
   그 글을 먼저 열고, 그 글을 Referer로 첨부 링크를 열어 파일 이름
   (`Content-Disposition` 또는 URL)과 바이트를 돌려준다. 파일은 Chromium의 CDP
-  `Fetch` 응답 가로채기로 읽으므로 브라우저 다운로드 폴더에 남지 않는다.
+  `Fetch` 응답 가로채기로 읽으므로 브라우저 다운로드 폴더에 남지 않는다. 참조
+  페이지 자신이 파일로 답하면(다운로드 링크를 참조 페이지로 넘긴 경우) 기다리지
+  않고 바로 실패한다.
 - 두 RPC 모두 스트림이다. `LOADING`, 필요하면 `CHALLENGE_REQUIRED`(뷰어 URL 포함),
   마지막에 `COMPLETED`가 온다. 실패는 gRPC 상태로 끝난다: 허용되지 않은 URL은
   `INVALID_ARGUMENT`, 크기 상한과 대기 초과는 `RESOURCE_EXHAUSTED`, 파일 대신
