@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import suppress
+from typing import cast
 
 import grpc
 
@@ -140,8 +141,10 @@ class ImauthClient:
     def validate_session(self, platform: Platform) -> bool:
         """Return True if the platform session is signed in.
 
-        The server asks the provider and falls back to the stored session
-        cookie when the provider cannot be reached.
+        The server asks the provider. When the provider cannot be reached or
+        answers in an unrecognized shape, the stored session cookie decides and
+        this can still return True; check ``validate_session_details().verified``
+        to know whether the provider confirmed it.
         """
         return self.validate_session_details(platform).valid
 
@@ -149,12 +152,15 @@ class ImauthClient:
         stub = session_pb2_grpc.SessionServiceStub(self._channel)
         req = session_pb2.ValidateRequest(platform=platform_to_proto(platform))
         with translate_rpc_errors():
-            resp = stub.ValidateSession(req, metadata=self._meta())
+            resp = cast(
+                "session_pb2.ValidationResult",
+                stub.ValidateSession(req, metadata=self._meta()),
+            )
         return SessionValidation(
             valid=bool(resp.valid),
             expires_at=resp.expires_at,
             session_cookie_name=resp.session_cookie_name,
-            verified=bool(resp.verified),
+            verified=resp.verified,
         )
 
     def get_connection_status(self) -> dict[str, bool]:

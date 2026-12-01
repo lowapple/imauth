@@ -81,6 +81,15 @@ impl CheckSessionUseCase {
                             // set, including expiries that end a dead session.
                             let updates = platform.filter_cookies(answer.set_cookies);
                             if !updates.is_empty() {
+                                // A login may have stored a new session while
+                                // the request was out. Its cookies win, and this
+                                // verdict was about the old session.
+                                let current = self.cookies.get(platform.as_str(), None).await?;
+                                if fingerprint(platform, &current)
+                                    != fingerprint(platform, &cookies)
+                                {
+                                    return Ok(changed_during_check(platform, &current));
+                                }
                                 self.cookies.save(platform.as_str(), &updates).await?;
                                 merge(&mut cookies, updates);
                             }
@@ -150,6 +159,21 @@ impl CheckSessionUseCase {
                 verdict,
             },
         );
+    }
+}
+
+/// Reports a session replaced during a check from its stored cookies without
+/// concluding anything; the next call checks it with the provider.
+fn changed_during_check(platform: Platform, cookies: &[Cookie]) -> SessionStatus {
+    let session_cookie = platform.session_cookie(cookies);
+    SessionStatus {
+        valid: session_cookie.is_some(),
+        verified: false,
+        expires_at: session_cookie
+            .and_then(|cookie| cookie.expires)
+            .map(|at| at.timestamp())
+            .unwrap_or(0),
+        detail: Some("stored session changed during the check".into()),
     }
 }
 
@@ -249,6 +273,32 @@ mod tests {
 
         assert!(status.valid && status.verified);
         assert_eq!(status.expires_at, renewed.timestamp());
+    }
+
+    #[tokio::test]
+    async fn a_login_during_the_check_keeps_its_new_cookies() {
+        let mut repo = MockCookieRepository::new();
+        let mut calls = 0;
+        repo.expect_get().returning(move |_, _| {
+            calls += 1;
+            let value = if calls == 1 { "old" } else { "from-new-login" };
+            Ok(vec![cookie("TOKEN", value, None)])
+        });
+        repo.expect_save().never();
+        let mut provider = MockProviderClient::new();
+        provider.expect_get().returning(|_, _| {
+            Ok(redirect(
+                "https://www.munpia.com/",
+                vec![cookie("TOKEN", "reissued-old", None)],
+            ))
+        });
+
+        let status = use_case(repo, provider)
+            .execute(Platform::Munpia, false)
+            .await
+            .unwrap();
+
+        assert!(status.valid && !status.verified);
     }
 
     #[tokio::test]

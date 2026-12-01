@@ -192,7 +192,7 @@ impl ProviderClient for SignedInProvider {
             },
             SessionCheck::LoginPageRedirectsAway { .. } => ProbeAnswer {
                 status: 302,
-                location: Some("https://provider.test/home".into()),
+                location: Some("https://www.munpia.com/".into()),
                 ..ProbeAnswer::default()
             },
             SessionCheck::MemberNumber { prefix } => ProbeAnswer {

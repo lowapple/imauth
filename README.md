@@ -98,7 +98,7 @@ viewer URL.
   with the stored cookies, no browser. Instagram/Threads request
   `/accounts/edit/` and Naver `nid.naver.com/user2/help/myInfo` (signed out
   means a redirect to the login page); Munpia requests its login page (signed in
-  means a redirect away from it); Novelpia reads `const mem_no` on its home page
+  means a redirect to `www.munpia.com`; any other redirect is inconclusive); Novelpia reads `const mem_no` on its home page
   (0 means guest). A verdict on an unchanged session is reused for five
   minutes. When the provider cannot be reached or answers in another shape,
   the result falls back to the stored session cookie and `ValidationResult.verified`

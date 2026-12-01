@@ -56,7 +56,8 @@ pub fn parse_set_cookie(header: &str, request_host: &str, now: DateTime<Utc>) ->
     let host = request_host.to_ascii_lowercase();
     let mut cookie = Cookie {
         name: name.to_string(),
-        value: value.trim().trim_matches('"').to_string(),
+        // Quotes are part of the value and are sent back unchanged.
+        value: value.trim().to_string(),
         domain: host.clone(),
         path: "/".into(),
         expires: None,
@@ -118,9 +119,14 @@ fn parse_http_date(value: &str) -> Option<DateTime<Utc>> {
     }
     fields[2] = year;
     let text = fields.join(" ");
-    ["%d %b %Y %H:%M:%S", "%d %b %y %H:%M:%S"]
-        .iter()
-        .find_map(|format| NaiveDateTime::parse_from_str(&text, format).ok())
+    // `%Y` would read "26" as the year 26, so two-digit years take `%y`.
+    let format = if year.len() <= 2 {
+        "%d %b %y %H:%M:%S"
+    } else {
+        "%d %b %Y %H:%M:%S"
+    };
+    NaiveDateTime::parse_from_str(&text, format)
+        .ok()
         .map(|naive| naive.and_utc())
 }
 
@@ -208,6 +214,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(short.expires, Some(now() + Duration::seconds(60)));
+    }
+
+    #[test]
+    fn quoted_values_keep_their_quotes() {
+        let cookie = parse_set_cookie("a=\"b c\"; Path=/", "x.com", now()).unwrap();
+        assert_eq!(cookie.value, "\"b c\"");
+    }
+
+    #[test]
+    fn two_digit_expiry_years_are_recent() {
+        let cookie =
+            parse_set_cookie("a=b; Expires=Wed, 02-Dec-26 00:17:05 GMT", "x.com", now()).unwrap();
+        assert_eq!(
+            cookie.expires,
+            Some(Utc.with_ymd_and_hms(2026, 12, 2, 0, 17, 5).unwrap())
+        );
     }
 
     #[test]

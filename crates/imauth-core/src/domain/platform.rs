@@ -17,9 +17,9 @@ pub enum SessionCheck {
     /// The page answers 2xx when signed in and redirects to a URL containing
     /// `login_marker` when not.
     PageRequiresLogin { login_marker: &'static str },
-    /// The login page answers 2xx (the form) when signed out and redirects
-    /// somewhere without `login_marker` when signed in.
-    LoginPageRedirectsAway { login_marker: &'static str },
+    /// The login page answers 2xx (the form) when signed out and redirects to
+    /// a URL starting with `signed_in_prefix` when signed in.
+    LoginPageRedirectsAway { signed_in_prefix: &'static str },
     /// The 2xx page declares the member number after `prefix`; 0 means guest.
     MemberNumber { prefix: &'static str },
 }
@@ -58,10 +58,10 @@ impl SessionCheck {
                     unknown(answer)
                 }
             }
-            SessionCheck::LoginPageRedirectsAway { login_marker } => {
+            SessionCheck::LoginPageRedirectsAway { signed_in_prefix } => {
                 if ok {
                     SessionVerdict::SignedOut
-                } else if redirect && !location.is_empty() && !location.contains(login_marker) {
+                } else if redirect && location.starts_with(signed_in_prefix) {
                     SessionVerdict::SignedIn
                 } else {
                     unknown(answer)
@@ -203,7 +203,7 @@ impl Platform {
             Platform::Munpia => SessionProbe {
                 url: "https://nssl.munpia.com/login",
                 check: SessionCheck::LoginPageRedirectsAway {
-                    login_marker: "/login",
+                    signed_in_prefix: "https://www.munpia.com/",
                 },
             },
         }
@@ -545,6 +545,15 @@ mod tests {
             )),
             SessionVerdict::Unknown(_)
         ));
+        for elsewhere in [
+            "https://www.munpia.com.evil.test/",
+            "https://nssl.munpia.com/maintenance",
+        ] {
+            assert!(matches!(
+                check.judge(&answer(302, Some(elsewhere), "")),
+                SessionVerdict::Unknown(_)
+            ));
+        }
     }
 
     #[test]
