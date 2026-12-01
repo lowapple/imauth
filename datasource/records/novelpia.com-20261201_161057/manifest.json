@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "status": "completed",
+  "createdAt": "2026-12-01T07:11:20.868Z",
+  "sourceUrl": "https://novelpia.com/login/",
+  "providerDomain": "novelpia.com",
+  "captureMode": "cdp",
+  "detailLevel": "standard",
+  "checkpoints": [
+    {
+      "name": "01-initial",
+      "url": "about:blank"
+    },
+    {
+      "name": "02-after-login",
+      "url": "about:blank"
+    },
+    {
+      "name": "03-final",
+      "url": "about:blank"
+    }
+  ],
+  "rawArtifacts": [],
+  "sanitizedArtifacts": [
+    "HTML checkpoints",
+    "cookie/storage state",
+    "HAR",
+    "console warnings/errors",
+    "JavaScript inventory"
+  ],
+  "sanitizedOmissions": [
+    "raw values",
+    "screenshots",
+    "Playwright trace",
+    "JavaScript bodies"
+  ],
+  "sanitizedFiles": [
+    {
+      "path": "sanitized/checkpoints/01-initial/page.html",
+      "sha256": "a7fe83ec64bb23eb28090598db3d166ed98e52e39d1afbbfd74c579553f93e4e",
+      "bytes": 39
+    },
+    {
+      "path": "sanitized/checkpoints/01-initial/state.json",
+      "sha256": "f030819c568aa7201851486ac4d9102dd4b4368d8176a7138c4563b5c66be034",
+      "bytes": 11346
+    },
+    {
+      "path": "sanitized/checkpoints/02-after-login/page.html",
+      "sha256": "a7fe83ec64bb23eb28090598db3d166ed98e52e39d1afbbfd74c579553f93e4e",
+      "bytes": 39
+    },
+    {
+      "path": "sanitized/checkpoints/02-after-login/state.json",
+      "sha256": "607e1eec0ac883132d58383c2bf60996799cdaaa8852d06e5b979524f8470c14",
+      "bytes": 17734
+    },
+    {
+      "path": "sanitized/checkpoints/03-final/page.html",
+      "sha256": "a7fe83ec64bb23eb28090598db3d166ed98e52e39d1afbbfd74c579553f93e4e",
+      "bytes": 39
+    },
+    {
+      "path": "sanitized/checkpoints/03-final/state.json",
+      "sha256": "607e1eec0ac883132d58383c2bf60996799cdaaa8852d06e5b979524f8470c14",
+      "bytes": 17734
+    },
+    {
+      "path": "sanitized/console.json",
+      "sha256": "14ee4c871d323d7303cb017e81086f6f87971c366412dd33a7ed27bda0e5adbc",
+      "bytes": 163
+    },
+    {
+      "path": "sanitized/javascript.json",
+      "sha256": "1f3540956d6a5721aee64c92a6cd586752f39f41988468b1d9aa031439eebe8a",
+      "bytes": 18379
+    },
+    {
+      "path": "sanitized/network.har",
+      "sha256": "9b4f279a05bf3d75596bfbc0c260ce076f865314166bc56d25d6248142d4dcb5",
+      "bytes": 2556853
+    }
+  ],
+  "readyForGit": true
+}
