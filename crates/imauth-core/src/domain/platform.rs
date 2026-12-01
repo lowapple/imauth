@@ -5,6 +5,7 @@ const KEEP_SIGNED_IN_NAVER: &str = "(() => { const box = document.getElementById
 const KEEP_SIGNED_IN_MUNPIA: &str = "(() => { const box = document.getElementById('isAutoLogin'); if (!box) { return false; } if (!box.checked) { box.click(); } return box.checked; })()";
 /// Gnuboard stores cookies under md5(name); this is md5("ck_auto"), the
 /// auto-login key issued only when "자동로그인" is on.
+const NOVELPIA_MEMBER_SCRIPT: &str = r"[...document.scripts].some((script) => /\bconst mem_no\s*=\s*[1-9]/.test(script.textContent))";
 const CINEASTE_AUTO_LOGIN_COOKIE: &str = "a3e94372a6379bc1ae3698dfdf38595b";
 /// md5("ck_mb_id"): the member ID Gnuboard stores next to the auto-login key.
 const CINEASTE_ACCOUNT_COOKIE: &str = "6e1280981e1dfd9169c5dea9c28ff2e3";
@@ -198,6 +199,18 @@ impl Platform {
             Platform::Novelpia => "https://novelpia.com/login/",
             Platform::Munpia => "https://nssl.munpia.com/login",
             Platform::Cineaste => "https://cineaste.co.kr/bbs/login.php",
+        }
+    }
+
+    /// A page expression that is `true` only for a signed-in member, for
+    /// providers whose session cookies can outlive the server session.
+    /// Novelpia keeps AUTOLOGIN, LOGINKEY and USERKEY in the browser after it
+    /// has dropped the session; its pages then declare `const mem_no = 0`.
+    /// Login completion requires this as well as the cookies.
+    pub fn login_member_script(&self) -> Option<&'static str> {
+        match self {
+            Platform::Novelpia => Some(NOVELPIA_MEMBER_SCRIPT),
+            _ => None,
         }
     }
 

@@ -14,6 +14,14 @@
         } catch {}
         if (rejected !== null) return "rejected";
     }
+    if (settings.mode === "inspect" && settings.novelpia && location.origin === "https://novelpia.com") {
+        // Every page renders for guests; stale cookies stay in the browser
+        // after Novelpia drops a session, so only the page tells.
+        if ([...document.scripts].some((script) => /\bconst mem_no\s*=\s*[1-9]/.test(script.textContent))) {
+            return "complete";
+        }
+        return "waiting";
+    }
     if (settings.mode === "inspect" && settings.cineaste &&
         ["https://cineaste.co.kr", "https://www.cineaste.co.kr"].includes(location.origin)) {
         if (captcha()) return "challenge";
