@@ -1,0 +1,92 @@
+{
+  "url": "https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=1255996&no=0&nonce=7a7a623637384d415735|1796097543|7d642e71937ae8de84aaf09daeaf92d075c023e6&js=on",
+  "title": "자동수집방지 > 씨네스트",
+  "cookies": [
+    {
+      "name": "g5_bot_ok",
+      "value": "[REDACTED]",
+      "domain": "cineaste.co.kr",
+      "path": "/",
+      "expires": 1796176671.614194,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "2a0d2363701f23f8a75028924a3af643",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1796176671.728811,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830650272.197874,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "dable_uid",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830650343.94681,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "PHPSESSID",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "2e61f26e7a4e8194d3d5d054536403e0",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "e1192aefb64683cc97abb83c71057733",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1796176803.896726,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga_L401Q8F24E",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830650403.931453,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "storage": {
+    "localStorage": {
+      "_dbl_prefs__cineaste.co.kr": "{\"val\":{\"service\":null,\"sp_client\":null,\"searchad\":null,\"cid\":\"58703721.1796090274074\",\"is_new_cid\":false,\"tcfapiSet\":\"0\",\"gdpr\":\"0\",\"reco_log_host\":\"https://api.dable.io/rlog\"},\"until\":1796093943685}"
+    },
+    "sessionStorage": "[REDACTED]"
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "status": "completed",
+  "createdAt": "2026-12-01T02:00:36.591Z",
+  "sourceUrl": "https://cineaste.co.kr/bbs/login.php",
+  "providerDomain": "cineaste.co.kr",
+  "captureMode": "cdp",
+  "detailLevel": "standard",
+  "checkpoints": [
+    {
+      "name": "01-initial",
+      "url": "https://cineaste.co.kr/bbs/login.php"
+    },
+    {
+      "name": "02-signed-in-home",
+      "url": "https://cineaste.co.kr/"
+    },
+    {
+      "name": "03-signed-in-post",
+      "url": "https://cineaste.co.kr/bbs/board.php?bo_table=psd_caption&wr_id=1255996"
+    },
+    {
+      "name": "04-download-captcha",
+      "url": "https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=1255996&no=0&nonce=7a7a623637384d415735|1796097543|7d642e71937ae8de84aaf09daeaf92d075c023e6&js=on"
+    },
+    {
+      "name": "05-final",
+      "url": "https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=1255996&no=0&nonce=7a7a623637384d415735|1796097543|7d642e71937ae8de84aaf09daeaf92d075c023e6&js=on"
+    }
+  ],
+  "rawArtifacts": [],
+  "sanitizedArtifacts": [
+    "HTML checkpoints",
+    "cookie/storage state",
+    "HAR",
+    "console warnings/errors",
+    "JavaScript inventory"
+  ],
+  "sanitizedOmissions": [
+    "raw values",
+    "screenshots",
+    "Playwright trace",
+    "JavaScript bodies"
+  ],
+  "sanitizedFiles": [
+    {
+      "path": "sanitized/checkpoints/01-initial/page.html",
+      "sha256": "25def45112dfc746587b416edb3d6175f93b4aad1ef4700f8ffff048270b11f9",
+      "bytes": 4424
+    },
+    {
+      "path": "sanitized/checkpoints/01-initial/state.json",
+      "sha256": "fca31531d346e9567403d947236e11ea7f6d5695d3345b7223f8bb5889c55511",
+      "bytes": 403
+    },
+    {
+      "path": "sanitized/checkpoints/02-signed-in-home/page.html",
+      "sha256": "6320799214006cb28fe2d9a37028359d08fc85f6a6e252f3f6e30f554748bec6",
+      "bytes": 177839
+    },
+    {
+      "path": "sanitized/checkpoints/02-signed-in-home/state.json",
+      "sha256": "3de6d607689be310e5b9f9840990901ea01de1039da7094072abeece722824c3",
+      "bytes": 2059
+    },
+    {
+      "path": "sanitized/checkpoints/03-signed-in-post/page.html",
+      "sha256": "4083c3919b4e3ffbde0ccaf2cdb1fc0b1e0482baec8504f3838e0823c99d7b49",
+      "bytes": 160770
+    },
+    {
+      "path": "sanitized/checkpoints/03-signed-in-post/state.json",
+      "sha256": "e15e56677a61cf6eeef78166c9d735be14327572cf3e02acbd384d8cdd179902",
+      "bytes": 2380
+    },
+    {
+      "path": "sanitized/checkpoints/04-download-captcha/page.html",
+      "sha256": "8a7246e3ec503d14c97dd3c372eaedda218d41eef9b8fbe50e43d7db5a41a4e5",
+      "bytes": 14326
+    },
+    {
+      "path": "sanitized/checkpoints/04-download-captcha/state.json",
+      "sha256": "51e00b409cccd1e00033d3a2e0854f60ee68170d333d248b5f3ece5f3f488f53",
+      "bytes": 2473
+    },
+    {
+      "path": "sanitized/checkpoints/05-final/page.html",
+      "sha256": "8a7246e3ec503d14c97dd3c372eaedda218d41eef9b8fbe50e43d7db5a41a4e5",
+      "bytes": 14326
+    },
+    {
+      "path": "sanitized/checkpoints/05-final/state.json",
+      "sha256": "51e00b409cccd1e00033d3a2e0854f60ee68170d333d248b5f3ece5f3f488f53",
+      "bytes": 2473
+    },
+    {
+      "path": "sanitized/console.json",
+      "sha256": "db6f5125b866e6db9416d958c4a042580a694740fe6250a5f08a398e504538a7",
+      "bytes": 16781
+    },
+    {
+      "path": "sanitized/javascript.json",
+      "sha256": "9aad08e8503a070aefaf50a6f05df35ce81e5f71ba381d1ffb63f8363ffe7a09",
+      "bytes": 13344
+    },
+    {
+      "path": "sanitized/network.har",
+      "sha256": "9d64fae8caf77e5f03e589e0caf136540c59ff83ceba69ef803447feb3131a7d",
+      "bytes": 1836124
+    }
+  ],
+  "readyForGit": true
+}

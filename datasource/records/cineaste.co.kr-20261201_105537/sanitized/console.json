@@ -1,0 +1,423 @@
+[
+  {
+    "timestamp": "2026-12-01T01:55:38.403Z",
+    "type": "error",
+    "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+    "location": {
+      "url": "https://cineaste.co.kr/bbs/login.php",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:38.597Z",
+    "type": "warning",
+    "text": "Failed to create WebGPU Context Provider",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:39.397Z",
+    "type": "error",
+    "text": "Connecting to 'data:,' violates the following Content Security Policy directive: \"connect-src 'self' https://hagen.challenges.cloudflare.com https://brunhild.challenges.cloudflare.com https://*.alg13.dnstest.challenges.cloudflare.com https://*.mldsa44.dnstest.challenges.cloudflare.com https://dnstest.dev https://ca2.cloudflarecaptcha.com https://ca1.cloudflarecaptcha.com\". The action has been blocked.",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:39.399Z",
+    "type": "error",
+    "text": "Connecting to 'data:,' violates the following Content Security Policy directive: \"connect-src 'self' https://hagen.challenges.cloudflare.com https://brunhild.challenges.cloudflare.com https://*.alg13.dnstest.challenges.cloudflare.com https://*.mldsa44.dnstest.challenges.cloudflare.com https://dnstest.dev https://ca2.cloudflarecaptcha.com https://ca1.cloudflarecaptcha.com\". The action has been blocked.",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:39.402Z",
+    "type": "error",
+    "text": "Fetch API cannot load data:,. Refused to connect because it violates the document's Content Security Policy.",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:39.998Z",
+    "type": "error",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:39.998Z",
+    "type": "error",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:39.999Z",
+    "type": "error",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:39.999Z",
+    "type": "error",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:40.006Z",
+    "type": "warning",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:40.007Z",
+    "type": "warning",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:40.007Z",
+    "type": "warning",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:40.008Z",
+    "type": "warning",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 663525,
+      "lineNumber": 0,
+      "columnNumber": 663525
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:55:40.637Z",
+    "type": "warning",
+    "text": "OTS parsing error: Size of decompressed WOFF 2.0 is less than compressed size",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/new/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:41.080Z",
+    "type": "warning",
+    "text": "Failed to create WebGPU Context Provider",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:41.600Z",
+    "type": "error",
+    "text": "Connecting to 'data:,' violates the following Content Security Policy directive: \"connect-src 'self' https://hagen.challenges.cloudflare.com https://brunhild.challenges.cloudflare.com https://*.alg13.dnstest.challenges.cloudflare.com https://*.mldsa44.dnstest.challenges.cloudflare.com https://dnstest.dev https://ca2.cloudflarecaptcha.com https://ca1.cloudflarecaptcha.com\". The action has been blocked.",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:41.600Z",
+    "type": "error",
+    "text": "Connecting to 'data:,' violates the following Content Security Policy directive: \"connect-src 'self' https://hagen.challenges.cloudflare.com https://brunhild.challenges.cloudflare.com https://*.alg13.dnstest.challenges.cloudflare.com https://*.mldsa44.dnstest.challenges.cloudflare.com https://dnstest.dev https://ca2.cloudflarecaptcha.com https://ca1.cloudflarecaptcha.com\". The action has been blocked.",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:41.600Z",
+    "type": "error",
+    "text": "Fetch API cannot load data:,. Refused to connect because it violates the document's Content Security Policy.",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.226Z",
+    "type": "warning",
+    "text": "OTS parsing error: Size of decompressed WOFF 2.0 is less than compressed size",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.550Z",
+    "type": "error",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.551Z",
+    "type": "error",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.552Z",
+    "type": "error",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.553Z",
+    "type": "error",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.561Z",
+    "type": "warning",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.607Z",
+    "type": "warning",
+    "text": "%c%d font-size:0;color:transparent NaN",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.681Z",
+    "type": "warning",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:42.710Z",
+    "type": "warning",
+    "text": "%c%o font-size:0;color:transparent {}",
+    "location": {
+      "url": "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/g/turnstile/f/av0/rch/e947d/0x4AAAAAADjvex0P8iU9m_sE/auto/fbE/auto_timeout/normal?lang=ko",
+      "line": 0,
+      "column": 128743,
+      "lineNumber": 0,
+      "columnNumber": 128743
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:51.625Z",
+    "type": "error",
+    "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "location": {
+      "url": "https://cineaste.co.kr/cdn-cgi/challenge-platform/h/g/c/a62e7b824e03eab5",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:51.625Z",
+    "type": "warning",
+    "text": "[Cloudflare Turnstile] Cannot determine Turnstile's embedded location, aborting clearance redemption, are you running Turnstile on a Cloudflare Zone?",
+    "location": {
+      "url": "https://challenges.cloudflare.com/turnstile/v0/api.js",
+      "line": 1,
+      "column": 17361,
+      "lineNumber": 1,
+      "columnNumber": 17361
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:57:52.048Z",
+    "type": "pageerror",
+    "text": "Uncaught Unable to find frame setting 'data-site-id'",
+    "pageUrl": "https://cineaste.co.kr/bbs/login.php"
+  },
+  {
+    "timestamp": "2026-12-01T01:58:10.023Z",
+    "type": "pageerror",
+    "text": "Uncaught Unable to find frame setting 'data-site-id'",
+    "pageUrl": "https://cineaste.co.kr/"
+  },
+  {
+    "timestamp": "2026-12-01T01:59:03.682Z",
+    "type": "warning",
+    "text": "Mixed Content: The page at 'https://cineaste.co.kr/bbs/board.php?bo_table=psd_caption&wr_id=1255996' was loaded over HTTPS, but requested an insecure element 'http://static.se2.naver.com/static/img/bg_b1.png'. This request was automatically upgraded to HTTPS, For more information see https://blog.chromium.org/2019/10/no-more-mixed-messages-about-https.html",
+    "location": {
+      "url": "https://cineaste.co.kr/bbs/board.php?bo_table=psd_caption&wr_id=1255996",
+      "line": 2522,
+      "column": 0,
+      "lineNumber": 2522,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/board.php?bo_table=psd_caption&wr_id=1255996"
+  },
+  {
+    "timestamp": "2026-12-01T01:59:03.683Z",
+    "type": "error",
+    "text": "Failed to load resource: net::ERR_CERT_COMMON_NAME_INVALID",
+    "location": {
+      "url": "https://static.se2.naver.com/static/img/bg_b1.png",
+      "line": 0,
+      "column": 0,
+      "lineNumber": 0,
+      "columnNumber": 0
+    },
+    "pageUrl": "https://cineaste.co.kr/bbs/board.php?bo_table=psd_caption&wr_id=1255996"
+  },
+  {
+    "timestamp": "2026-12-01T01:59:03.684Z",
+    "type": "pageerror",
+    "text": "Uncaught Unable to find frame setting 'data-site-id'",
+    "pageUrl": "https://cineaste.co.kr/bbs/board.php?bo_table=psd_caption&wr_id=1255996"
+  }
+]
