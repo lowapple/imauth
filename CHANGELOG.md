@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Viewer typing happens in place: the bottom input bar is gone. An invisible real input lies over the remote field being edited, and the remote page draws the text, caret, and IME composition, so Korean ㅎ → 하 → 한 appears inside the login field as it is typed (`Input.imeSetComposition`, new `ime` viewer message, then `Input.insertText` to commit). The ⌫ ⇥ ↵ strip shows above the phone keyboard only while typing. Checked end to end against a real Chromium with a phone-emulated viewer (Korean composition, cancel, Backspace, password field) and with a desktop mouse viewer.
+
 ### Fixed
 - `imauth validate` prints `Verified by provider`, so the CLI shows whether the provider answered or the result only reflects the stored cookie.
 

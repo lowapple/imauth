@@ -110,6 +110,28 @@ def test_given_text_when_translating_then_insert_text_is_used() -> None:
     ]
 
 
+def test_given_composition_when_translating_then_caret_ends_after_it() -> None:
+    assert viewer.input_commands({"t": "ime", "text": "한"}) == [
+        (
+            "Input.imeSetComposition",
+            {"text": "한", "selectionStart": 1, "selectionEnd": 1},
+        )
+    ]
+    # Offsets are UTF-16 code units: an emoji counts as two.
+    params = viewer.input_commands({"t": "ime", "text": "a😀"})[0][1]
+    assert params["selectionStart"] == params["selectionEnd"] == 3
+
+
+def test_given_empty_composition_when_translating_then_it_cancels() -> None:
+    assert viewer.input_commands({"t": "ime", "text": ""})[0][1]["text"] == ""
+
+
+@pytest.mark.parametrize("text", [None, 5, "x" * 257])
+def test_given_bad_composition_when_translating_then_rejected(text: object) -> None:
+    with pytest.raises(viewer.InputError):
+        viewer.input_commands({"t": "ime", "text": text})
+
+
 def test_given_too_long_text_when_translating_then_rejected() -> None:
     with pytest.raises(viewer.InputError):
         viewer.input_commands({"t": "text", "text": "a" * (viewer.MAX_TEXT_CHARS + 1)})

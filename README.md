@@ -120,12 +120,21 @@ screencast API and forwards input back to it:
   the emulated height stays fixed while the keyboard is open.
 - On phones, transparent real inputs are laid over the remote page's text
   fields (positions refreshed every 0.7 s). Tapping a field is therefore a
-  native tap on an input, which is what makes iOS raise the keyboard; focus
-  then moves to the input bar. Taps elsewhere do not open the keyboard.
-- Text goes through a real input field at the bottom, so the device keyboard,
-  Korean IME composition, paste, and one-time-code autofill work. Committed text
-  is sent with `Input.insertText`; the field switches to a password field when
-  the focused page field is a password.
+  native tap on an input, which is what makes iOS raise the keyboard. Taps
+  elsewhere do not open the keyboard.
+- Typing happens in place, with no separate input bar: one invisible real
+  input lies over the remote field being edited (moved there on the tap and
+  when the page reports its focused field), so the device keyboard, paste,
+  one-time-code autofill, and the IME candidate window work on the spot. What
+  the user sees is the remote page drawing the text and caret. An uncommitted
+  IME composition is shown by the remote field itself with
+  `Input.imeSetComposition` (Korean ㅎ → 하 → 한 appears as it is typed),
+  committed text is sent with `Input.insertText`, and deletions as Backspace.
+  Keyboards that edit without composition events (the iOS Korean keyboard can
+  replace ㄱ with 가) arrive as plain diffs. The input switches to a password
+  field when the focused page field is a password.
+- While typing on a phone, a strip above the keyboard offers ⌫ (a remote
+  Backspace even when nothing was typed here), ⇥ (next field), and ↵.
 - Zoom defaults to auto: after each page load (and every two seconds for
   single-page apps) the viewer measures the page width, and a page wider than
   the screen is laid out at its own width and shrunk to fit (down to 50%), so
