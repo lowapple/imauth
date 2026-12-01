@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-01
+
 ### Added
 - Keep-signed-in on login: after the login page loads, imauth turns on Naver's "로그인 상태 유지" (`#loginStay`, off by default) and keeps Munpia's "자동 로그인" (`#isAutoLogin`) on. Without it Naver's `NID_AUT`/`NID_SES` were browser-session cookies; the stored Naver session on the production server had already been rejected by Naver while `ValidateSession` still reported it valid.
 - Provider session check: `ValidateSession` and `GetConnectionStatus` send one plain HTTP request with the stored cookies and read the provider's answer (Instagram/Threads `/accounts/edit/`, Naver `user2/help/myInfo`, Munpia login page redirect, Novelpia `const mem_no`). Verdicts for an unchanged session are cached for five minutes. If the provider cannot be reached the result falls back to the stored cookie. `ValidationResult` gains `verified` (Python `SessionValidation.verified`, TypeScript `SessionValidation.verified`).
