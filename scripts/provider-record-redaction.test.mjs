@@ -146,3 +146,27 @@ test("redacts account numbers in query strings, JSON keys, and cookie names", ()
   assert.equal(cookie.name, "is_member_[REDACTED]_gift_trial_emoticon");
   assert.equal(analytics.name, "_ga_X2P0SJ3118");
 });
+
+test("redacts every login body value whatever the field is called", () => {
+  // Novelpia posts the password as `wd`; no name list predicted it.
+  assert.equal(
+    redactFormBody("redirectrurl=&email=someone%40example.test&wd=hunter2hunter2"),
+    "redirectrurl=&email=%5BREDACTED%5D&wd=%5BREDACTED%5D",
+  );
+  const multipart = ["--b", 'Content-Disposition: form-data; name="wd"', "", "hunter2", "--b", 'Content-Disposition: form-data; name="lang"', "", "ko", "--b--"].join("\r\n");
+  const redacted = redactPostData({ mimeType: "multipart/form-data; boundary=b", text: multipart }).text;
+  assert.ok(redacted.includes('name="wd"\r\n\r\n[REDACTED]'));
+  assert.ok(redacted.includes('name="lang"\r\n\r\nko'));
+  assert.deepEqual(
+    JSON.parse(redactPostData({ mimeType: "application/json", text: '{"mem_no":4013944,"cmd":"check","pw":"x"}' }).text),
+    { mem_no: "[REDACTED]", cmd: "check", pw: "[REDACTED]" },
+  );
+});
+
+test("redacts account numbers assigned in page scripts and finds leftovers", () => {
+  const html = "<script>const mem_no = 4013944; let page = 2;</script>";
+  const redacted = redactHtml(html);
+  assert.equal(redacted, "<script>const mem_no = [REDACTED]; let page = 2;</script>");
+  assert.deepEqual(scanSanitizedText(html), ["account-number"]);
+  assert.deepEqual(scanSanitizedText(redacted), []);
+});

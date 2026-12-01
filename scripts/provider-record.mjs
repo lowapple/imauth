@@ -31,6 +31,7 @@ const consoleEvents = [];
 const networkEntries = [];
 const scriptArtifacts = [];
 const checkpoints = [];
+let checkpointSequence = 0;
 const pending = new Set();
 const requestEntries = new WeakMap();
 let scriptSequence = 0;
@@ -189,8 +190,25 @@ function installCapture(browserContext) {
   });
   browserContext.on("requestfailed", (request) => {
     const entry = requestEntries.get(request);
-    if (entry) entry.response = { _error: request.failure()?.errorText ?? "request failed" };
+    if (entry) entry.response = failedResponse(request.failure()?.errorText ?? "request failed");
   });
+}
+
+// A HAR response needs every field even when the request never got one, or
+// HAR readers reject the file.
+function failedResponse(error) {
+  return {
+    status: 0,
+    statusText: "",
+    httpVersion: "",
+    headers: [],
+    cookies: [],
+    content: { size: 0, mimeType: "" },
+    redirectURL: "",
+    headersSize: -1,
+    bodySize: -1,
+    _error: error,
+  };
 }
 
 function installPageCapture(candidate) {
@@ -211,7 +229,10 @@ function installPageCapture(candidate) {
 
 async function captureCheckpoint(name) {
   const safeName = String(name).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "checkpoint";
-  const uniqueName = `${String(checkpoints.length + 1).padStart(2, "0")}-${safeName}`;
+  // Numbered per attempt so a retry after a failed capture never reuses a
+  // directory that may hold its partial files.
+  checkpointSequence += 1;
+  const uniqueName = `${String(checkpointSequence).padStart(2, "0")}-${safeName}`;
   let html;
   let cookies;
   let storage;
@@ -363,7 +384,7 @@ function buildHar() {
       version: "1.2",
       creator: { name: "imauth-provider-recorder", version: "1" },
       pages: [],
-      entries: networkEntries.map(({ _startedAt, _resourceType, ...entry }) => ({ ...entry, response: entry.response ?? { _error: "response unavailable" } })),
+      entries: networkEntries.map(({ _startedAt, _resourceType, ...entry }) => ({ ...entry, response: entry.response ?? failedResponse("response unavailable") })),
     },
   };
 }
