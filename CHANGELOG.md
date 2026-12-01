@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### 수정
+- 노벨피아 로그인이 브라우저에 남은 죽은 세션 쿠키로 바로 "성공"하던 문제. 노벨피아는 서버 세션이 끝나도 `AUTOLOGIN`, `LOGINKEY`, `USERKEY`를 브라우저에 남기고, 페이지는 `const mem_no = 0`(손님)을 선언한다. 쿠키 이름만 보던 로그인 완료 판정(viewer 경로와 Bitwarden 자동 입력 모두)이 이 쿠키를 받아 저장해서, 운영에서 로그인은 `CONNECTED`인데 `validate`는 `Valid: false`였다. 이제 노벨피아는 페이지가 회원 번호를 선언할 때만 로그인 완료로 본다(`Platform::login_member_script`).
+
 ## [0.13.0] - 2026-12-01
 
 ### 추가

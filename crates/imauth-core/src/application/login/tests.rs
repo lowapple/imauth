@@ -265,6 +265,8 @@ struct ScriptRecordingPageDriver {
     scripts: Arc<std::sync::Mutex<Vec<String>>>,
     fail_script: bool,
     cookies: Vec<Cookie>,
+    /// What the page's member marker reports (Platform::login_member_script).
+    member: bool,
 }
 #[async_trait]
 impl crate::ports::browser::PageDriver for ScriptRecordingPageDriver {
@@ -287,8 +289,36 @@ impl crate::ports::browser::PageDriver for ScriptRecordingPageDriver {
     async fn content_html(&self) -> AppResult<String> {
         Ok(String::new())
     }
+    async fn evaluate_json(&self, expression: &str) -> AppResult<String> {
+        assert!(expression.contains("mem_no"), "unexpected evaluation");
+        Ok(self.member.to_string())
+    }
     async fn close(&self) -> AppResult<()> {
         Ok(())
+    }
+}
+
+/// A browser that never disconnects, for logins that keep polling.
+struct ConnectedBrowser(Option<Box<dyn crate::ports::browser::PageDriver>>);
+#[async_trait]
+impl crate::ports::browser::BrowserSession for ConnectedBrowser {
+    async fn new_page(&mut self) -> AppResult<Box<dyn crate::ports::browser::PageDriver>> {
+        Ok(self.0.take().expect("one page"))
+    }
+    async fn reconnect(&mut self) -> AppResult<Box<dyn crate::ports::browser::PageDriver>> {
+        panic!("the browser stays connected")
+    }
+    async fn wait_disconnected(&self) {
+        std::future::pending::<()>().await
+    }
+    async fn close(&mut self) -> AppResult<()> {
+        Ok(())
+    }
+    async fn existing_pages(&self) -> AppResult<Vec<Box<dyn crate::ports::browser::PageDriver>>> {
+        Ok(vec![])
+    }
+    fn viewer_url(&self) -> String {
+        String::new()
     }
 }
 
@@ -318,6 +348,15 @@ async fn run_login_recording_scripts(
     cookies: Vec<Cookie>,
     fail_script: bool,
 ) -> (Vec<String>, Session) {
+    run_login_on_page(platform, cookies, fail_script, true).await
+}
+
+async fn run_login_on_page(
+    platform: Platform,
+    cookies: Vec<Cookie>,
+    fail_script: bool,
+    member: bool,
+) -> (Vec<String>, Session) {
     let mut sessions = MockSessionRepository::new();
     sessions.expect_create().returning(Ok);
     let platform_name = platform.as_str().to_string();
@@ -333,8 +372,20 @@ async fn run_login_recording_scripts(
         scripts: scripts.clone(),
         fail_script,
         cookies,
+        member,
     });
-    let uc = build_login_use_case(sessions, cookie_repo, happy_browser_with_page(page));
+    let browser = if member {
+        happy_browser_with_page(page)
+    } else {
+        // The login keeps polling, so the browser has to stay connected.
+        let mut factory = MockBrowserSessionFactory::new();
+        factory
+            .expect_acquire()
+            .return_once(|| Ok(Box::new(ConnectedBrowser(Some(page)))));
+        factory.expect_viewer_url().returning(|| None);
+        factory
+    };
+    let uc = build_login_use_case(sessions, cookie_repo, browser);
     let (tx, mut rx) = mpsc::channel(8);
     uc.execute(platform, tx).await;
     let mut last = None;
@@ -354,6 +405,15 @@ async fn novelpia_login_opens_the_login_dialog_once() {
     assert_eq!(scripts.len(), 1);
     assert!(scripts[0].contains("member_login_modal_on()"));
     assert_eq!(session.state, SessionState::Connected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn novelpia_stale_cookies_do_not_complete_the_login_without_a_member_page() {
+    // Novelpia keeps its session cookies in the browser after dropping the
+    // session; the page then declares `const mem_no = 0`.
+    let (_, session) =
+        run_login_on_page(Platform::Novelpia, novelpia_login_cookies(), false, false).await;
+    assert_ne!(session.state, SessionState::Connected);
 }
 
 #[tokio::test]

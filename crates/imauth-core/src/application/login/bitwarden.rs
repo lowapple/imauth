@@ -95,6 +95,7 @@ async fn attempt_with_bw(
     let inspect = json!({
         "loginUrl": login_url, "mode": "inspect", "munpia": platform == Platform::Munpia,
         "cineaste": platform == Platform::Cineaste,
+        "novelpia": platform == Platform::Novelpia,
     });
     // An existing Chromium session can redirect away from the login form.
     if matches!(

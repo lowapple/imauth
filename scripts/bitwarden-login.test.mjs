@@ -139,7 +139,7 @@ test("reports Cineaste completion, rejection, and reCAPTCHA", () => {
   assert.equal(cineastePage("https://cineaste.co.kr/bbs/login.php", { captcha: true }).run({ mode: "inspect" }), "challenge");
 });
 
-function novelpiaPage({ open = true } = {}) {
+function novelpiaPage({ open = true, memNo = "0" } = {}) {
   class HTMLInputElement {
     get value() { return this.currentValue; }
     set value(value) { this.currentValue = value; }
@@ -166,6 +166,7 @@ function novelpiaPage({ open = true } = {}) {
       removeItem: (key) => values.delete(key),
     },
     document: {
+      scripts: [{ textContent: "var x = 1;" }, { textContent: `const mem_no = ${memNo};` }],
       querySelector: () => null,
       querySelectorAll: (selector) => selector.endsWith("[name=email]") ? [email] : selector.endsWith("[name=wd]") ? [password] : [],
     },
@@ -173,7 +174,7 @@ function novelpiaPage({ open = true } = {}) {
   };
   const fields = ["#login_box input[name=email]", "#login_box input[name=wd]"];
   return {
-    run: (settings) => vm.runInNewContext(worker, context)({ loginUrl: "https://novelpia.com/login/", fields, ...settings }),
+    run: (settings) => vm.runInNewContext(worker, context)({ loginUrl: "https://novelpia.com/login/", fields, novelpia: true, ...settings }),
     submits: () => submits,
     values,
     email: () => email.value,
@@ -194,4 +195,9 @@ test("fills the Novelpia dialog only once it is open and reports its rejection",
   page.values.set("imauth-login-rejected", "비밀번호가 틀립니다");
   assert.equal(page.run({ mode: "inspect" }), "rejected");
   assert.equal(page.values.has("imauth-login-rejected"), false);
+});
+
+test("trusts only the Novelpia page, not its leftover cookies, for a signed-in member", () => {
+  assert.equal(novelpiaPage({ memNo: "0" }).run({ mode: "inspect" }), "waiting");
+  assert.equal(novelpiaPage({ memNo: "4013944" }).run({ mode: "inspect" }), "complete");
 });

@@ -250,6 +250,8 @@ impl LoginUseCase {
             if control.run(self.sessions.get(&session.id)).await?.is_none() {
                 return Err(LoginFailure::Cancelled);
             }
+            // bitwarden.rs confirms the signed-in page before it returns cookies.
+            let automatic = automatic_cookies.is_some();
             let result = if let Some(cookies) = automatic_cookies.take() {
                 Ok(cookies)
             } else {
@@ -264,7 +266,15 @@ impl LoginUseCase {
             match result {
                 Ok(raw) => {
                     errors = 0;
-                    if let AuthCheckpoint::Connected(cookies) = classify_auth_state(raw, platform) {
+                    let checkpoint = match classify_auth_state(raw, platform) {
+                        AuthCheckpoint::Connected(_)
+                            if !automatic && !member_page(platform, page.as_ref()).await =>
+                        {
+                            AuthCheckpoint::Pending
+                        }
+                        checkpoint => checkpoint,
+                    };
+                    if let AuthCheckpoint::Connected(cookies) = checkpoint {
                         session
                             .transition(SessionState::Connected, Some("Login successful".into()));
                         // Persist outside the user-login deadline: cancelling an
@@ -348,4 +358,17 @@ async fn send(tx: &mpsc::Sender<LoginEvent>, event: LoginEvent) -> crate::Result
     tx.send(event)
         .await
         .map_err(|_| crate::ImauthError::Browser("Login cancelled".into()))
+}
+
+/// Whether the login page shows a signed-in member, for providers whose
+/// cookies alone can be stale ([`Platform::login_member_script`]). An
+/// evaluation error (a navigation in progress) counts as "not yet".
+async fn member_page(platform: Platform, page: &dyn crate::ports::browser::PageDriver) -> bool {
+    match platform.login_member_script() {
+        None => true,
+        Some(script) => page
+            .evaluate_json(script)
+            .await
+            .is_ok_and(|json| json.trim() == "true"),
+    }
 }
