@@ -8,19 +8,30 @@ import grpc
 import grpc.aio
 
 from imauth._converters import (
+    CHANNEL_OPTIONS,
     api_key_metadata,
     auth_event_from_proto,
     cookie_from_proto,
     cookie_to_proto,
+    fetch_event_from_proto,
     platform_from_proto,
     platform_to_proto,
     status_response_to_event,
 )
 from imauth.exceptions import ImauthNotFoundError, translate_rpc_errors
-from imauth.models import AuthEvent, Cookie, CredentialInfo, Platform, SessionValidation
+from imauth.models import (
+    AuthEvent,
+    Cookie,
+    CredentialInfo,
+    FetchEvent,
+    Platform,
+    SessionValidation,
+)
 from imauth.v1 import (
     auth_pb2,
     auth_pb2_grpc,
+    browser_pb2,
+    browser_pb2_grpc,
     common_pb2,
     credential_pb2,
     credential_pb2_grpc,
@@ -53,12 +64,14 @@ class AsyncImauthClient:
         self.server_address = server_address
         self.api_key = api_key
         if root_certificates is None and server_name is None:
-            self._channel = grpc.aio.insecure_channel(server_address)
+            self._channel = grpc.aio.insecure_channel(
+                server_address, options=CHANNEL_OPTIONS
+            )
         else:
             credentials = grpc.ssl_channel_credentials(
                 root_certificates=root_certificates
             )
-            options = (
+            options = CHANNEL_OPTIONS + (
                 (("grpc.ssl_target_name_override", server_name),)
                 if server_name is not None
                 else ()
@@ -171,6 +184,44 @@ class AsyncImauthClient:
                 common_pb2.Empty(), metadata=self._meta()
             )
         return dict(resp.platforms)
+
+    # --- browser fetch ----------------------------------------------------
+
+    async def fetch_page(
+        self, platform: Platform, url: str
+    ) -> AsyncIterator[FetchEvent]:
+        """Open ``url`` in the signed-in imauth browser and yield fetch events.
+
+        The last event is ``COMPLETED`` with the page HTML. A
+        ``CHALLENGE_REQUIRED`` event means a bot check waits at its
+        ``viewer_url``; the fetch continues once it is passed. Only the
+        platform's own hosts are allowed.
+        """
+        stub = browser_pb2_grpc.BrowserServiceStub(self._channel)
+        req = browser_pb2.FetchPageRequest(
+            platform=platform_to_proto(platform), url=url
+        )
+        with translate_rpc_errors():
+            async for event in stub.FetchPage(req, metadata=self._meta()):
+                yield fetch_event_from_proto(event)
+
+    async def fetch_attachment(
+        self, platform: Platform, url: str, referer_url: str | None = None
+    ) -> AsyncIterator[FetchEvent]:
+        """Download an attachment in the signed-in imauth browser.
+
+        ``referer_url`` (the page linking to it) is opened first. The last
+        event is ``COMPLETED`` with ``file_name`` and ``content``.
+        """
+        stub = browser_pb2_grpc.BrowserServiceStub(self._channel)
+        req = browser_pb2.FetchAttachmentRequest(
+            platform=platform_to_proto(platform),
+            url=url,
+            referer_url=referer_url or "",
+        )
+        with translate_rpc_errors():
+            async for event in stub.FetchAttachment(req, metadata=self._meta()):
+                yield fetch_event_from_proto(event)
 
     # --- credentials ------------------------------------------------------
 

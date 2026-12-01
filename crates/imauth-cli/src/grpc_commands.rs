@@ -2,11 +2,17 @@ use crate::cli_support::{
     connect_channel, platform_to_proto, resolve_password, with_api_key, Commands, CredentialAction,
 };
 use imauth_proto::generated::v1::{
-    auth_service_client::AuthServiceClient, credential_service_client::CredentialServiceClient,
+    auth_service_client::AuthServiceClient, browser_service_client::BrowserServiceClient,
+    credential_service_client::CredentialServiceClient,
     session_service_client::SessionServiceClient, AuthStatus, CancelRequest,
-    DeleteCredentialRequest, Empty, ExportRequest, GetCookiesRequest, GetCredentialRequest,
-    LoginRequest, SaveCredentialRequest, StatusRequest, ValidateRequest, ValidationResult,
+    DeleteCredentialRequest, Empty, ExportRequest, FetchAttachmentRequest, FetchEvent,
+    FetchPageRequest, FetchStatus, GetCookiesRequest, GetCredentialRequest, LoginRequest,
+    SaveCredentialRequest, StatusRequest, ValidateRequest, ValidationResult,
 };
+
+/// Attachments are capped at 20 MiB on the server; leave room for the rest of
+/// the message.
+const MAX_FETCH_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
@@ -177,9 +183,75 @@ pub(crate) async fn run(
                 }
             }
         }
+        Commands::FetchPage { platform, url, out } => {
+            let mut client = BrowserServiceClient::new(channel)
+                .max_decoding_message_size(MAX_FETCH_MESSAGE_BYTES);
+            let request = with_api_key(
+                tonic::Request::new(FetchPageRequest {
+                    platform: platform_to_proto(&platform)?,
+                    url,
+                }),
+                &api_key,
+            )?;
+            let mut stream = client.fetch_page(request).await?.into_inner();
+            let page = completed(&mut stream).await?;
+            eprintln!(
+                "{} (HTTP {}) {}",
+                page.title, page.http_status, page.final_url
+            );
+            match out {
+                Some(path) => std::fs::write(&path, page.html.as_bytes())?,
+                None => println!("{}", page.html),
+            }
+        }
+        Commands::FetchAttachment {
+            platform,
+            url,
+            referer,
+            out_dir,
+        } => {
+            let mut client = BrowserServiceClient::new(channel)
+                .max_decoding_message_size(MAX_FETCH_MESSAGE_BYTES);
+            let request = with_api_key(
+                tonic::Request::new(FetchAttachmentRequest {
+                    platform: platform_to_proto(&platform)?,
+                    url,
+                    referer_url: referer.unwrap_or_default(),
+                }),
+                &api_key,
+            )?;
+            let mut stream = client.fetch_attachment(request).await?.into_inner();
+            let file = completed(&mut stream).await?;
+            let path = out_dir.join(&file.file_name);
+            std::fs::write(&path, &file.content)?;
+            println!(
+                "{} ({} bytes, {})",
+                path.display(),
+                file.content.len(),
+                file.content_type
+            );
+        }
         Commands::Provider { .. } => return Err("Provider commands must run locally".into()),
     }
     Ok(())
+}
+
+/// Reads fetch events until the result, telling the user when a bot check
+/// waits for them in the viewer.
+async fn completed(
+    stream: &mut tonic::Streaming<FetchEvent>,
+) -> Result<FetchEvent, Box<dyn std::error::Error>> {
+    while let Some(event) = stream.message().await? {
+        match FetchStatus::try_from(event.status).unwrap_or(FetchStatus::Unspecified) {
+            FetchStatus::Completed => return Ok(event),
+            FetchStatus::ChallengeRequired => {
+                eprintln!("{}:", event.message);
+                eprintln!("  {}", event.viewer_url);
+            }
+            _ => eprintln!("{}", event.message),
+        }
+    }
+    Err("the fetch ended without a result".into())
 }
 
 /// `Verified` tells whether the provider itself answered; when false, `Valid`

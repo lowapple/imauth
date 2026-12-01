@@ -4,6 +4,7 @@ use crate::adapters::http::ReqwestProviderClient;
 use crate::adapters::sqlite::{
     self, SqliteCookieRepository, SqliteCredentialRepository, SqliteSessionRepository,
 };
+use crate::application::browser_fetch::{BrowserFetchUseCase, BrowserProbeClient, FetchLimits};
 use crate::application::cookies::{
     ExportNetscapeUseCase, GetConnectionStatusUseCase, GetCookiesUseCase, UpdateCookiesUseCase,
     ValidateSessionUseCase,
@@ -34,6 +35,7 @@ const SESSION_CHECK_CACHE: Duration = Duration::from_secs(5 * 60);
 pub struct AppContainer {
     pub config: Config,
     pub login: Arc<LoginUseCase>,
+    pub browser_fetch: Arc<BrowserFetchUseCase>,
     pub get_cookies: Arc<GetCookiesUseCase>,
     pub update_cookies: Arc<UpdateCookiesUseCase>,
     pub export_netscape: Arc<ExportNetscapeUseCase>,
@@ -95,11 +97,19 @@ impl AppContainer {
         let export_netscape = Arc::new(ExportNetscapeUseCase::new(cookies.clone()));
         let provider: Arc<dyn ProviderClient> =
             Arc::new(ReqwestProviderClient::new(PROVIDER_TIMEOUT)?);
-        let check_session = Arc::new(CheckSessionUseCase::new(
-            cookies.clone(),
-            provider,
-            SESSION_CHECK_CACHE,
+        let browser_fetch = Arc::new(BrowserFetchUseCase::new(
+            browser.clone(),
+            FetchLimits {
+                challenge_timeout: login_timeout,
+                ..FetchLimits::default()
+            },
         ));
+        let browser_provider: Arc<dyn ProviderClient> =
+            Arc::new(BrowserProbeClient::new(browser_fetch.clone()));
+        let check_session = Arc::new(
+            CheckSessionUseCase::new(cookies.clone(), provider, SESSION_CHECK_CACHE)
+                .with_browser_provider(browser_provider),
+        );
         let validate_session = Arc::new(ValidateSessionUseCase::new(check_session.clone()));
         let get_connection_status =
             Arc::new(GetConnectionStatusUseCase::new(check_session.clone()));
@@ -112,6 +122,7 @@ impl AppContainer {
         Ok(Self {
             config,
             login,
+            browser_fetch,
             get_cookies,
             update_cookies,
             export_netscape,

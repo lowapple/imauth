@@ -2,7 +2,7 @@
 //! cookies it reissues on the way.
 
 use crate::domain::session::Cookie;
-use crate::domain::{Platform, SessionVerdict};
+use crate::domain::{Platform, ProbeVia, SessionVerdict};
 use crate::ports::provider::ProviderClient;
 use crate::ports::repository::CookieRepository;
 use crate::Result;
@@ -34,6 +34,8 @@ struct CachedVerdict {
 pub struct CheckSessionUseCase {
     cookies: Arc<dyn CookieRepository>,
     provider: Arc<dyn ProviderClient>,
+    /// Opens probe pages in the imauth browser ([`ProbeVia::Browser`]).
+    browser_provider: Option<Arc<dyn ProviderClient>>,
     cache_ttl: Duration,
     cache: Mutex<HashMap<Platform, CachedVerdict>>,
 }
@@ -47,9 +49,15 @@ impl CheckSessionUseCase {
         Self {
             cookies,
             provider,
+            browser_provider: None,
             cache_ttl,
             cache: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub fn with_browser_provider(mut self, provider: Arc<dyn ProviderClient>) -> Self {
+        self.browser_provider = Some(provider);
+        self
     }
 
     /// Checks one platform. A verdict for the same stored session is reused
@@ -73,7 +81,17 @@ impl CheckSessionUseCase {
             Some(verdict) => verdict,
             None => {
                 let probe = platform.session_probe();
-                let verdict = match self.provider.get(probe.url, &cookies).await {
+                let provider = match probe.via {
+                    ProbeVia::Http => Some(&self.provider),
+                    ProbeVia::Browser => self.browser_provider.as_ref(),
+                };
+                let answer = match provider {
+                    Some(provider) => provider.get(probe.url, &cookies).await,
+                    None => Err(crate::ImauthError::Provider(
+                        "no browser to check this session with".into(),
+                    )),
+                };
+                let verdict = match answer {
                     Ok(answer) => {
                         let verdict = probe.check.judge(&answer);
                         if !matches!(verdict, SessionVerdict::Unknown(_)) {
@@ -366,6 +384,56 @@ mod tests {
 
         let status = use_case(repo, provider)
             .execute(Platform::Munpia, false)
+            .await
+            .unwrap();
+
+        assert!(status.valid && !status.verified);
+    }
+
+    fn cineaste_session() -> Vec<Cookie> {
+        vec![Cookie {
+            domain: ".cineaste.co.kr".into(),
+            ..cookie(Platform::Cineaste.session_cookie_name(), "v", None)
+        }]
+    }
+
+    #[tokio::test]
+    async fn browser_probes_go_to_the_browser_provider() {
+        let mut repo = MockCookieRepository::new();
+        repo.expect_get().returning(|_, _| Ok(cineaste_session()));
+        let mut http = MockProviderClient::new();
+        http.expect_get().never();
+        let mut browser = MockProviderClient::new();
+        browser
+            .expect_get()
+            .withf(|url, _| url == "https://cineaste.co.kr/")
+            .times(1)
+            .returning(|_, _| {
+                Ok(ProbeAnswer {
+                    status: 200,
+                    body: "<a href=\"/bbs/login.php\">로그인</a>".into(),
+                    ..ProbeAnswer::default()
+                })
+            });
+
+        let status = use_case(repo, http)
+            .with_browser_provider(Arc::new(browser))
+            .execute(Platform::Cineaste, false)
+            .await
+            .unwrap();
+
+        assert!(!status.valid && status.verified);
+    }
+
+    #[tokio::test]
+    async fn a_browser_probe_without_a_browser_is_inconclusive() {
+        let mut repo = MockCookieRepository::new();
+        repo.expect_get().returning(|_, _| Ok(cineaste_session()));
+        let mut http = MockProviderClient::new();
+        http.expect_get().never();
+
+        let status = use_case(repo, http)
+            .execute(Platform::Cineaste, false)
             .await
             .unwrap();
 

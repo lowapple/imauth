@@ -25,6 +25,26 @@ pub enum ImauthError {
 
     #[error("Not found: {0}")]
     NotFound(String),
+
+    /// A browser fetch was asked for a URL its platform does not allow.
+    #[error("Not allowed: {0}")]
+    NotAllowed(String),
+
+    /// A fetched page or file exceeded its size limit.
+    #[error("Too large: {0}")]
+    TooLarge(String),
+
+    /// A fetch could not finish: a bot check stayed unsolved, or an
+    /// attachment link answered with a page instead of a file.
+    #[error("Fetch failed: {0}")]
+    FetchFailed(String),
+
+    #[error("Timed out: {0}")]
+    Timeout(String),
+
+    /// Too many requests are already waiting.
+    #[error("Busy: {0}")]
+    Busy(String),
 }
 
 impl From<sqlx::Error> for ImauthError {

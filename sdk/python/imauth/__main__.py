@@ -20,7 +20,7 @@ from pathlib import Path
 
 from imauth.client import ImauthClient
 from imauth.exceptions import ImauthError
-from imauth.models import Platform
+from imauth.models import FetchEvent, FetchStatus, Platform
 
 
 def _emit(obj) -> None:
@@ -83,6 +83,43 @@ def _cmd_export(client: ImauthClient, args: argparse.Namespace) -> int:
     return 0
 
 
+def _completed(events) -> FetchEvent | None:
+    """Return the COMPLETED event, telling stderr about viewer challenges."""
+    for event in events:
+        if event.status == FetchStatus.COMPLETED:
+            return event
+        if event.status == FetchStatus.CHALLENGE_REQUIRED:
+            print(f"{event.message}: {event.viewer_url}", file=sys.stderr)
+    print("error: the fetch ended without a result", file=sys.stderr)
+    return None
+
+
+def _cmd_fetch_page(client: ImauthClient, args: argparse.Namespace) -> int:
+    page = _completed(client.fetch_page(Platform(args.platform), args.url))
+    if page is None:
+        return 1
+    if args.out:
+        Path(args.out).write_text(page.html, encoding="utf-8")
+        _emit(page.model_dump(exclude={"html", "content"}))
+    else:
+        print(page.html)
+    return 0
+
+
+def _cmd_fetch_attachment(client: ImauthClient, args: argparse.Namespace) -> int:
+    events = client.fetch_attachment(
+        Platform(args.platform), args.url, referer_url=args.referer
+    )
+    file = _completed(events)
+    if file is None:
+        return 1
+    path = Path(args.out_dir) / Path(file.file_name).name
+    path.write_bytes(file.content)
+    summary = file.model_dump(exclude={"html", "content"})
+    _emit({**summary, "path": str(path), "size": len(file.content)})
+    return 0
+
+
 def _cmd_creds_save(client: ImauthClient, args: argparse.Namespace) -> int:
     password = args.password or os.environ.get("IMAUTH_CRED_PASSWORD", "")
     client.save_credentials(
@@ -104,6 +141,23 @@ def _cmd_creds_delete(client: ImauthClient, args: argparse.Namespace) -> int:
     existed = client.delete_credentials(Platform(args.platform))
     _emit({"platform": args.platform, "deleted": existed})
     return 0
+
+
+def _add_fetch_commands(sub, platform_arg) -> None:
+    p = sub.add_parser("fetch-page", help="open a page in the signed-in imauth browser")
+    platform_arg(p)
+    p.add_argument("--url", required=True)
+    p.add_argument("--out", help="write the HTML here instead of stdout")
+    p.set_defaults(func=_cmd_fetch_page)
+
+    p = sub.add_parser(
+        "fetch-attachment", help="download an attachment through the imauth browser"
+    )
+    platform_arg(p)
+    p.add_argument("--url", required=True)
+    p.add_argument("--referer", help="page that links to the attachment")
+    p.add_argument("--out-dir", default=".", help="directory for the file")
+    p.set_defaults(func=_cmd_fetch_attachment)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -164,6 +218,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("export-netscape", help="export cookies in Netscape format")
     _platform_arg(p)
     p.set_defaults(func=_cmd_export)
+
+    _add_fetch_commands(sub, _platform_arg)
 
     p = sub.add_parser("creds-save", help="save credentials for a platform")
     _platform_arg(p)

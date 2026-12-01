@@ -2,15 +2,18 @@
 #![allow(clippy::result_large_err)]
 
 use futures::Stream;
+use imauth_core::application::browser_fetch::{FetchEvent, FetchedFile, FetchedPage};
 use imauth_core::application::login::LoginEvent;
 use imauth_core::domain::session::{Cookie, Session, SessionState};
 use imauth_core::domain::Platform;
 use imauth_core::AppContainer;
 use imauth_proto::generated::v1::{
-    auth_service_server::AuthService, credential_service_server::CredentialService,
-    session_service_server::SessionService, AuthEvent, AuthResponse, AuthStatus as ProtoAuthStatus,
-    AuthStatusResponse, CancelRequest, ConnectionStatusMap, Cookie as ProtoCookie, CookieList,
-    CredentialInfo, CredentialResponse, DeleteCredentialRequest, Empty, ExportRequest,
+    auth_service_server::AuthService, browser_service_server::BrowserService,
+    credential_service_server::CredentialService, session_service_server::SessionService,
+    AuthEvent, AuthResponse, AuthStatus as ProtoAuthStatus, AuthStatusResponse, CancelRequest,
+    ConnectionStatusMap, Cookie as ProtoCookie, CookieList, CredentialInfo, CredentialResponse,
+    DeleteCredentialRequest, Empty, ExportRequest, FetchAttachmentRequest,
+    FetchEvent as ProtoFetchEvent, FetchPageRequest, FetchStatus as ProtoFetchStatus,
     GetCookiesRequest, GetCredentialRequest, LoginRequest, NetscapeExport,
     Platform as ProtoPlatform, SaveCredentialRequest, StatusRequest, UpdateCookiesRequest,
     ValidateRequest, ValidationResult,
@@ -28,6 +31,10 @@ fn map_auth_err(err: imauth_core::ImauthError) -> tonic::Status {
     match err {
         ImauthError::NotFound(m) => tonic::Status::not_found(m),
         ImauthError::Platform(m) => tonic::Status::invalid_argument(m),
+        ImauthError::NotAllowed(m) => tonic::Status::invalid_argument(m),
+        ImauthError::TooLarge(m) | ImauthError::Busy(m) => tonic::Status::resource_exhausted(m),
+        ImauthError::FetchFailed(m) => tonic::Status::failed_precondition(m),
+        ImauthError::Timeout(m) => tonic::Status::deadline_exceeded(m),
         other => {
             tracing::error!(error = %other, "Internal error mapped to gRPC status");
             tonic::Status::internal("Internal server error")
@@ -42,6 +49,7 @@ fn platform_from_proto(p: i32) -> Result<Platform, Status> {
         ProtoPlatform::Naver => Ok(Platform::Naver),
         ProtoPlatform::Novelpia => Ok(Platform::Novelpia),
         ProtoPlatform::Munpia => Ok(Platform::Munpia),
+        ProtoPlatform::Cineaste => Ok(Platform::Cineaste),
         ProtoPlatform::Unspecified => Err(Status::invalid_argument("Unknown platform")),
     }
 }
@@ -297,6 +305,143 @@ impl SessionService for SessionGrpcService {
     }
 }
 
+// ---- BrowserService ----------------------------------------------------------
+
+fn fetch_event(status: ProtoFetchStatus, message: &str) -> ProtoFetchEvent {
+    ProtoFetchEvent {
+        status: status as i32,
+        message: message.to_string(),
+        ..ProtoFetchEvent::default()
+    }
+}
+
+fn progress_event(event: FetchEvent) -> ProtoFetchEvent {
+    match event {
+        FetchEvent::Loading => fetch_event(ProtoFetchStatus::Loading, "Loading in the browser"),
+        FetchEvent::ChallengeRequired { viewer_url } => ProtoFetchEvent {
+            viewer_url,
+            ..fetch_event(
+                ProtoFetchStatus::ChallengeRequired,
+                "Pass the bot check in the browser viewer",
+            )
+        },
+    }
+}
+
+fn page_event(page: FetchedPage) -> ProtoFetchEvent {
+    ProtoFetchEvent {
+        final_url: page.final_url,
+        http_status: i32::from(page.http_status),
+        content_type: "text/html".into(),
+        title: page.title,
+        html: page.html,
+        ..fetch_event(ProtoFetchStatus::Completed, "Page loaded")
+    }
+}
+
+fn file_event(file: FetchedFile) -> ProtoFetchEvent {
+    ProtoFetchEvent {
+        final_url: file.final_url,
+        http_status: i32::from(file.http_status),
+        content_type: file.content_type,
+        file_name: file.file_name,
+        content: file.bytes,
+        ..fetch_event(ProtoFetchStatus::Completed, "File downloaded")
+    }
+}
+
+type FetchStream = Pin<Box<dyn Stream<Item = Result<ProtoFetchEvent, Status>> + Send>>;
+
+/// Runs one fetch in its own task and streams its progress, then its result
+/// or error. Dropping the stream drops the task's sender, which ends the fetch
+/// at its next progress report.
+fn fetch_stream<F, Fut>(run: F) -> FetchStream
+where
+    F: FnOnce(mpsc::Sender<FetchEvent>) -> Fut + Send + 'static,
+    Fut: std::future::Future<Output = Result<ProtoFetchEvent, imauth_core::ImauthError>>
+        + Send
+        + 'static,
+{
+    let (out_tx, out_rx) = mpsc::channel::<Result<ProtoFetchEvent, Status>>(4);
+    tokio::spawn(async move {
+        let (events_tx, mut events_rx) = mpsc::channel::<FetchEvent>(4);
+        let forward_tx = out_tx.clone();
+        let forward = tokio::spawn(async move {
+            while let Some(event) = events_rx.recv().await {
+                if forward_tx.send(Ok(progress_event(event))).await.is_err() {
+                    break;
+                }
+            }
+        });
+        let fetched = tokio::select! {
+            biased;
+            _ = out_tx.closed() => return,
+            result = run(events_tx) => result,
+        };
+        // All progress events precede the result.
+        let _ = forward.await;
+        let _ = out_tx.send(fetched.map_err(map_auth_err)).await;
+    });
+    Box::pin(tokio_stream::wrappers::ReceiverStream::new(out_rx))
+}
+
+pub struct BrowserGrpcService {
+    container: Arc<AppContainer>,
+}
+
+impl BrowserGrpcService {
+    pub fn new(container: Arc<AppContainer>) -> Self {
+        Self { container }
+    }
+}
+
+#[tonic::async_trait]
+impl BrowserService for BrowserGrpcService {
+    type FetchPageStream = FetchStream;
+    type FetchAttachmentStream = FetchStream;
+
+    async fn fetch_page(
+        &self,
+        request: Request<FetchPageRequest>,
+    ) -> Result<Response<Self::FetchPageStream>, Status> {
+        let req = request.into_inner();
+        let platform = platform_from_proto(req.platform)?;
+        imauth_core::application::browser_fetch::BrowserFetchUseCase::check_url(platform, &req.url)
+            .map_err(map_auth_err)?;
+        let fetch = self.container.browser_fetch.clone();
+        Ok(Response::new(fetch_stream(move |events| async move {
+            fetch
+                .fetch_page(platform, &req.url, &events)
+                .await
+                .map(page_event)
+        })))
+    }
+
+    async fn fetch_attachment(
+        &self,
+        request: Request<FetchAttachmentRequest>,
+    ) -> Result<Response<Self::FetchAttachmentStream>, Status> {
+        let req = request.into_inner();
+        let platform = platform_from_proto(req.platform)?;
+        let referer = (!req.referer_url.is_empty()).then_some(req.referer_url);
+        imauth_core::application::browser_fetch::BrowserFetchUseCase::check_url(platform, &req.url)
+            .map_err(map_auth_err)?;
+        if let Some(referer) = &referer {
+            imauth_core::application::browser_fetch::BrowserFetchUseCase::check_url(
+                platform, referer,
+            )
+            .map_err(map_auth_err)?;
+        }
+        let fetch = self.container.browser_fetch.clone();
+        Ok(Response::new(fetch_stream(move |events| async move {
+            fetch
+                .fetch_attachment(platform, &req.url, referer.as_deref(), &events)
+                .await
+                .map(file_event)
+        })))
+    }
+}
+
 // ---- CredentialService -------------------------------------------------------
 
 pub struct CredentialGrpcService {
@@ -409,6 +554,57 @@ mod tests {
     }
 
     #[test]
+    fn map_auth_err_gives_fetch_failures_their_own_codes() {
+        use imauth_core::ImauthError;
+        for (error, code) in [
+            (
+                ImauthError::NotAllowed("x".into()),
+                tonic::Code::InvalidArgument,
+            ),
+            (
+                ImauthError::TooLarge("x".into()),
+                tonic::Code::ResourceExhausted,
+            ),
+            (
+                ImauthError::Busy("x".into()),
+                tonic::Code::ResourceExhausted,
+            ),
+            (
+                ImauthError::FetchFailed("x".into()),
+                tonic::Code::FailedPrecondition,
+            ),
+            (
+                ImauthError::Timeout("x".into()),
+                tonic::Code::DeadlineExceeded,
+            ),
+        ] {
+            let status = map_auth_err(error);
+            assert_eq!(status.code(), code);
+            assert_eq!(status.message(), "x");
+        }
+    }
+
+    #[test]
+    fn completed_file_event_carries_name_and_bytes() {
+        let event = file_event(FetchedFile {
+            final_url: "https://cineaste.co.kr/bbs/download.php".into(),
+            http_status: 200,
+            content_type: "application/zip".into(),
+            file_name: "a.zip".into(),
+            bytes: vec![1, 2, 3],
+        });
+        assert_eq!(event.status, ProtoFetchStatus::Completed as i32);
+        assert_eq!(event.file_name, "a.zip");
+        assert_eq!(event.content, vec![1, 2, 3]);
+        assert!(event.html.is_empty());
+        let challenge = progress_event(FetchEvent::ChallengeRequired {
+            viewer_url: "https://viewer".into(),
+        });
+        assert_eq!(challenge.status, ProtoFetchStatus::ChallengeRequired as i32);
+        assert_eq!(challenge.viewer_url, "https://viewer");
+    }
+
+    #[test]
     fn map_auth_err_redacts_encryption_errors() {
         let status = map_auth_err(imauth_core::ImauthError::Encryption(
             "decrypt failed: aad".into(),
@@ -423,6 +619,7 @@ mod tests {
         assert!(matches!(platform_from_proto(3), Ok(Platform::Naver)));
         assert!(matches!(platform_from_proto(4), Ok(Platform::Novelpia)));
         assert!(matches!(platform_from_proto(5), Ok(Platform::Munpia)));
+        assert!(matches!(platform_from_proto(6), Ok(Platform::Cineaste)));
     }
 
     #[test]

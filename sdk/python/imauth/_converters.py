@@ -1,7 +1,18 @@
 """Shared proto <-> model converters used by both sync and async clients."""
 
-from imauth.models import AuthEvent, AuthStatus, Cookie, Platform
-from imauth.v1 import common_pb2
+from imauth.models import (
+    AuthEvent,
+    AuthStatus,
+    Cookie,
+    FetchEvent,
+    FetchStatus,
+    Platform,
+)
+from imauth.v1 import browser_pb2, common_pb2
+
+# Attachments are capped at 20 MiB on the server; gRPC's default receive limit
+# is 4 MiB.
+CHANNEL_OPTIONS = (("grpc.max_receive_message_length", 32 * 1024 * 1024),)
 
 _PLATFORM_TO_PROTO = {
     Platform.INSTAGRAM: common_pb2.Platform.PLATFORM_INSTAGRAM,
@@ -9,6 +20,7 @@ _PLATFORM_TO_PROTO = {
     Platform.NAVER: common_pb2.Platform.PLATFORM_NAVER,
     Platform.NOVELPIA: common_pb2.Platform.PLATFORM_NOVELPIA,
     Platform.MUNPIA: common_pb2.Platform.PLATFORM_MUNPIA,
+    Platform.CINEASTE: common_pb2.Platform.PLATFORM_CINEASTE,
 }
 _PROTO_TO_PLATFORM = {
     1: "instagram",
@@ -16,6 +28,15 @@ _PROTO_TO_PLATFORM = {
     3: "naver",
     4: "novelpia",
     5: "munpia",
+    6: "cineaste",
+}
+
+_FETCH_STATUS_MAP: dict[int, FetchStatus] = {
+    browser_pb2.FetchStatus.FETCH_STATUS_LOADING: FetchStatus.LOADING,
+    browser_pb2.FetchStatus.FETCH_STATUS_CHALLENGE_REQUIRED: (
+        FetchStatus.CHALLENGE_REQUIRED
+    ),
+    browser_pb2.FetchStatus.FETCH_STATUS_COMPLETED: FetchStatus.COMPLETED,
 }
 
 _STATUS_MAP: dict[int, AuthStatus] = {
@@ -72,6 +93,21 @@ def auth_event_from_proto(event) -> AuthEvent:
         input_type=event.input_type,
         cookies=[cookie_from_proto(c) for c in event.cookies],
         viewer_url=getattr(event, "viewer_url", ""),
+    )
+
+
+def fetch_event_from_proto(event) -> FetchEvent:
+    return FetchEvent(
+        status=_FETCH_STATUS_MAP.get(event.status, FetchStatus.LOADING),
+        message=event.message,
+        viewer_url=event.viewer_url,
+        final_url=event.final_url,
+        http_status=event.http_status,
+        content_type=event.content_type,
+        title=event.title,
+        html=event.html,
+        file_name=event.file_name,
+        content=bytes(event.content),
     )
 
 

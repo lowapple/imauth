@@ -2,6 +2,8 @@
 
 #[path = "integration/auth.rs"]
 mod auth;
+#[path = "integration/browser.rs"]
+mod browser;
 #[path = "integration/credential.rs"]
 mod credential;
 #[path = "integration/login_lifecycle.rs"]

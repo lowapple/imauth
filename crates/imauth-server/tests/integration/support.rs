@@ -8,6 +8,7 @@ use imauth_core::{
         run_migrations, SqliteCookieRepository, SqliteCredentialRepository, SqliteSessionRepository,
     },
     application::{
+        browser_fetch::{BrowserFetchUseCase, FetchLimits},
         cookies::{
             ExportNetscapeUseCase, GetConnectionStatusUseCase, GetCookiesUseCase,
             UpdateCookiesUseCase, ValidateSessionUseCase,
@@ -26,10 +27,13 @@ use imauth_core::{
     ImauthError,
 };
 use imauth_proto::generated::v1::{
-    auth_service_server::AuthServiceServer, credential_service_server::CredentialServiceServer,
+    auth_service_server::AuthServiceServer, browser_service_server::BrowserServiceServer,
+    credential_service_server::CredentialServiceServer,
     session_service_server::SessionServiceServer,
 };
-use imauth_server::grpc::{AuthGrpcService, CredentialGrpcService, SessionGrpcService};
+use imauth_server::grpc::{
+    AuthGrpcService, BrowserGrpcService, CredentialGrpcService, SessionGrpcService,
+};
 use sqlx::SqlitePool;
 
 const KEY: &str = "pZN6lLjwDGIpj/BUWeTFnsB7GUp9bSuwnUcS3gYkQ2A=";
@@ -200,6 +204,11 @@ impl ProviderClient for SignedInProvider {
                 body: format!("{prefix}1;"),
                 ..ProbeAnswer::default()
             },
+            SessionCheck::PageMarkers { signed_in, .. } => ProbeAnswer {
+                status: 200,
+                body: format!("<a href=\"{signed_in}\">"),
+                ..ProbeAnswer::default()
+            },
         })
     }
 }
@@ -225,10 +234,17 @@ pub async fn test_context_with_browser(
     );
     let credentials: Arc<dyn imauth_core::ports::repository::CredentialRepository> =
         Arc::new(SqliteCredentialRepository::new(pool.clone(), encryption));
-    let check_session = Arc::new(CheckSessionUseCase::new(
-        cookies.clone(),
-        Arc::new(SignedInProvider),
-        Duration::from_secs(300),
+    let check_session = Arc::new(
+        CheckSessionUseCase::new(
+            cookies.clone(),
+            Arc::new(SignedInProvider),
+            Duration::from_secs(300),
+        )
+        .with_browser_provider(Arc::new(SignedInProvider)),
+    );
+    let browser_fetch = Arc::new(BrowserFetchUseCase::new(
+        browser.clone(),
+        FetchLimits::default(),
     ));
     let container = AppContainer {
         config,
@@ -238,6 +254,7 @@ pub async fn test_context_with_browser(
             browser,
             login_timeout,
         )),
+        browser_fetch,
         get_cookies: Arc::new(GetCookiesUseCase::new(cookies.clone())),
         update_cookies: Arc::new(UpdateCookiesUseCase::new(cookies.clone())),
         export_netscape: Arc::new(ExportNetscapeUseCase::new(cookies.clone())),
@@ -260,12 +277,14 @@ pub async fn start_test_server(context: &TestContext, api_key: Option<String>) -
     let auth = AuthGrpcService::new(context.container.clone());
     let session = SessionGrpcService::new(context.container.clone());
     let credential = CredentialGrpcService::new(context.container.clone());
+    let browser = BrowserGrpcService::new(context.container.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let key = imauth_server::auth::normalize_api_key(api_key).map(Arc::new);
     let auth_interceptor = imauth_server::auth::auth_interceptor(key.clone());
     let session_interceptor = imauth_server::auth::auth_interceptor(key.clone());
-    let credential_interceptor = imauth_server::auth::auth_interceptor(key);
+    let credential_interceptor = imauth_server::auth::auth_interceptor(key.clone());
+    let browser_interceptor = imauth_server::auth::auth_interceptor(key);
     let (mut health_reporter, health_service) = tonic_health::server::health_reporter();
     health_reporter
         .set_serving::<AuthServiceServer<AuthGrpcService>>()
@@ -286,6 +305,10 @@ pub async fn start_test_server(context: &TestContext, api_key: Option<String>) -
             .add_service(CredentialServiceServer::with_interceptor(
                 credential,
                 credential_interceptor,
+            ))
+            .add_service(BrowserServiceServer::with_interceptor(
+                browser,
+                browser_interceptor,
             ))
             .add_service(health_service)
             .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener))
