@@ -22,11 +22,11 @@
   <div id="layer">
     <canvas id="screen" tabindex="-1"></canvas>
     <div id="hotspots" aria-hidden="true"></div>
+    <input id="sink" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="입력">
   </div>
   <div id="overlay"><p id="overlay-text">연결 중</p></div>
 </main>
-<footer id="keys">
-  <input id="sink" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="여기에 입력" aria-label="입력">
+<footer id="keys" hidden>
   <button type="button" data-key="Backspace" aria-label="지우기">⌫</button>
   <button type="button" data-key="Tab" aria-label="다음 칸">⇥</button>
   <button type="button" data-key="Enter" aria-label="확인">↵</button>

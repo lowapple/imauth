@@ -3,8 +3,8 @@
 Serves a small web page (scripts/viewer/) and one WebSocket per viewer tab.
 Each WebSocket attaches its own CDP session to the login tab, emulates the
 viewer's screen size and touch support, streams JPEG frames with
-acknowledgement-based backpressure, and forwards pointer, touch, text and key
-input. The viewer never starts the browser: it only reads targets from the
+acknowledgement-based backpressure, and forwards pointer, touch, IME
+composition, text and key input. The viewer never starts the browser: it only reads targets from the
 Chromium that an active login already started through the CDP relay.
 """
 
@@ -41,6 +41,8 @@ CLIENT_SEND_TIMEOUT_SECS = 10.0
 INPUT_QUEUE_SIZE = 256
 FOCUS_PROBE_DELAY_SECS = 0.15
 MAX_TEXT_CHARS = 2000
+# An IME composition is the word or syllable being typed, not a paste.
+MAX_COMPOSITION_CHARS = 256
 MAX_CLIENT_MESSAGE_BYTES = 64 * 1024
 JPEG_QUALITY = 60
 MAX_FRAME_EDGE_PX = 1920
@@ -134,7 +136,9 @@ FOCUS_PROBE = r"""
     type: (el.type || "").toLowerCase(),
     autocomplete: (el.getAttribute("autocomplete") || "").toLowerCase(),
     inputmode: (el.getAttribute("inputmode") || "").toLowerCase(),
+    left: r.left,
     top: r.top,
+    width: r.width,
     bottom: r.bottom,
   };
 })()
@@ -336,6 +340,20 @@ def input_commands(message: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
         if not isinstance(text, str) or not text or len(text) > MAX_TEXT_CHARS:
             raise InputError("bad text")
         return [("Input.insertText", {"text": text})]
+    if kind == "ime":
+        # The phone's IME composes locally; the remote field shows the
+        # uncommitted text as its own composition (Korean ㅎ → 하 → 한), and a
+        # later "text" commits it. Empty text cancels the composition.
+        text = message.get("text")
+        if not isinstance(text, str) or len(text) > MAX_COMPOSITION_CHARS:
+            raise InputError("bad composition")
+        end = len(text.encode("utf-16-le")) // 2
+        return [
+            (
+                "Input.imeSetComposition",
+                {"text": text, "selectionStart": end, "selectionEnd": end},
+            )
+        ]
     if kind == "key":
         key = message.get("key")
         if not isinstance(key, str):

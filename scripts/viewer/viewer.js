@@ -9,6 +9,7 @@
   const statusEl = document.getElementById("status");
   const tabsEl = document.getElementById("tabs");
   const sink = document.getElementById("sink");
+  const keysBar = document.getElementById("keys");
   const coarse = window.matchMedia("(pointer: coarse)").matches;
 
   const STATUS_TEXT = {
@@ -27,7 +28,10 @@
   let frameH = 0;
   let drawing = false;
   let pendingFrame = null;
+  // Text the remote field holds for the input: committed text, and the
+  // uncommitted IME composition it shows on top of it.
   let synced = "";
+  let preedit = "";
   let composing = false;
   let shift = 0;
   let lastFocus = null;
@@ -146,7 +150,7 @@
   }
   window.addEventListener("resize", scheduleMeasure);
 
-  // Keep the input bar above the on-screen keyboard.
+  // Keep the page and the key strip above the on-screen keyboard.
   function fitVisualViewport() {
     const vv = window.visualViewport;
     if (!vv) return;
@@ -330,9 +334,12 @@
     moveQueued = null;
   }
 
+  // The remote field's composition belongs to its page; a new page or field
+  // starts empty without anything to cancel.
   function resetSink() {
     sink.value = "";
     synced = "";
+    preedit = "";
   }
 
   const layer = document.getElementById("layer");
@@ -354,6 +361,8 @@
     composing = false;
     syncSink();
     resetSink();
+    if (hotspot) placeSink(event.target.getBoundingClientRect());
+    else placeSinkAt(event.clientX, event.clientY);
     if (event.pointerType === "mouse") {
       const now = performance.now();
       const near = Math.abs(point.x - lastClick.x) < 5 && Math.abs(point.y - lastClick.y) < 5;
@@ -386,7 +395,7 @@
     } else {
       return;
     }
-    // Mouse: focus the input bar so typing goes to the remote field. On touch
+    // Mouse: focus the input so typing goes to the remote field. On touch
     // screens the keyboard comes from tapping a field input (see focusin).
     if (event.pointerType === "mouse") sink.focus({ preventScroll: true });
   }
@@ -395,9 +404,12 @@
   layer.addEventListener("contextmenu", (event) => event.preventDefault());
 
   // A field input got focus from a real tap, so the keyboard is up. Hand the
-  // focus to the input bar; moving focus between inputs keeps the keyboard.
+  // focus to the input lying over that field; moving focus between inputs
+  // keeps the keyboard.
   hotspotLayer.addEventListener("focusin", (event) => {
-    if (event.target instanceof HTMLInputElement) sink.focus({ preventScroll: true });
+    if (!(event.target instanceof HTMLInputElement)) return;
+    placeSink(event.target.getBoundingClientRect());
+    sink.focus({ preventScroll: true });
   });
 
   let latestFields = { g: -1, rects: [] };
@@ -441,41 +453,63 @@
 
   // ---- text and keys --------------------------------------------------------
 
-  // The input bar is a real text field so the phone or desktop IME composes
-  // Korean normally. Whatever it commits is diffed against what the remote
-  // field already received and sent as Backspace + insertText.
+  // The input is a real text field lying invisibly over the remote field, so
+  // the phone or desktop IME composes Korean on the spot. Its value is diffed
+  // against what the remote field holds: removed text becomes Backspace, the
+  // uncommitted IME composition is shown by the remote field itself
+  // (Input.imeSetComposition), and committed text is inserted, which also ends
+  // that composition. Keyboards that edit without composition events (the iOS
+  // Korean keyboard replaces ㄱ with 가) still arrive as plain diffs.
   const MAX_BACKSPACE = 64;
   const MAX_TEXT = 1000;
+  const MAX_COMPOSITION = 256;
 
   function syncSink() {
     // While disconnected nothing is sent and nothing is marked as sent; the
-    // input bar is cleared on reconnect because the remote field is unknown.
-    if (composing || !connected()) return;
-    const value = sink.value;
+    // input is cleared on reconnect because the remote field is unknown.
+    if (!connected()) return;
     const before = [...synced];
-    const after = [...value];
+    const after = [...sink.value];
     let common = 0;
     while (common < before.length && common < after.length && before[common] === after[common]) common += 1;
-    for (let removed = before.length - common; removed > 0; removed -= MAX_BACKSPACE) {
-      sendInput({ t: "key", key: "Backspace", repeat: Math.min(removed, MAX_BACKSPACE) });
+    const removed = before.length - common;
+    if (removed > 0 && preedit) {
+      // Backspace would eat the composition first; drop it before deleting.
+      sendInput({ t: "ime", text: "" });
+      preedit = "";
     }
-    for (let start = common; start < after.length; start += MAX_TEXT) {
-      sendInput({ t: "text", text: after.slice(start, start + MAX_TEXT).join("") });
+    for (let left = removed; left > 0; left -= MAX_BACKSPACE) {
+      sendInput({ t: "key", key: "Backspace", repeat: Math.min(left, MAX_BACKSPACE) });
     }
-    synced = value;
+    const tail = after.slice(common);
+    if (composing && tail.length <= MAX_COMPOSITION) {
+      const text = tail.join("");
+      if (text !== preedit) sendInput({ t: "ime", text });
+      preedit = text;
+      synced = before.slice(0, common).join("");
+      return;
+    }
+    if (tail.length === 0 && preedit) sendInput({ t: "ime", text: "" });
+    for (let start = 0; start < tail.length; start += MAX_TEXT) {
+      sendInput({ t: "text", text: tail.slice(start, start + MAX_TEXT).join("") });
+    }
+    preedit = "";
+    synced = sink.value;
   }
 
   sink.addEventListener("compositionstart", () => {
     composing = true;
   });
+  sink.addEventListener("compositionupdate", () => {
+    // The value already holds the new composition when "input" fires; some
+    // browsers fire it late, so update from here too.
+    queueMicrotask(syncSink);
+  });
   sink.addEventListener("compositionend", () => {
     composing = false;
     syncSink();
   });
-  sink.addEventListener("input", (event) => {
-    if (event.isComposing) return;
-    syncSink();
-  });
+  sink.addEventListener("input", syncSink);
   // Some phone keyboards report Backspace on an empty field only as
   // beforeinput (keyCode 229 on keydown); forward it as a remote Backspace.
   sink.addEventListener("beforeinput", (event) => {
@@ -484,6 +518,33 @@
       pressKey("Backspace", 0);
     }
   });
+
+  // Lays the input over a rectangle of the screen (viewer coordinates), so
+  // the IME candidate window and iOS's scroll-into-view work on the field.
+  function placeSink(rect) {
+    const box = layer.getBoundingClientRect();
+    sink.style.left = `${Math.max(0, rect.left - box.left)}px`;
+    sink.style.top = `${Math.max(0, rect.top - box.top)}px`;
+    sink.style.width = `${Math.max(1, rect.width)}px`;
+    sink.style.height = `${Math.max(1, rect.height)}px`;
+  }
+
+  function placeSinkAt(clientX, clientY) {
+    placeSink({ left: clientX, top: clientY, width: 1, height: 1 });
+  }
+
+  // Remote field geometry (page CSS pixels) to viewer coordinates.
+  function placeSinkOnField(info) {
+    if (!frameW || typeof info.left !== "number" || typeof info.top !== "number") return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width / frameW;
+    placeSink({
+      left: rect.left + info.left * scale,
+      top: rect.top + info.top * scale,
+      width: (info.width || 1) * scale,
+      height: ((info.bottom || info.top) - info.top) * scale,
+    });
+  }
 
   const PASSTHROUGH = new Set(["Enter", "Tab", "Escape", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Delete"]);
 
@@ -502,7 +563,7 @@
       pressKey(event.key, mods);
       return;
     }
-    // Copy, cut and paste stay with the local input bar (the remote clipboard
+    // Copy, cut and paste stay with the local input (the remote clipboard
     // is not the user's); select-all and undo/redo go to the remote field.
     if ((event.ctrlKey || event.metaKey) && event.key.length === 1 && "ayz".includes(event.key.toLowerCase())) {
       event.preventDefault();
@@ -525,6 +586,7 @@
 
   function applyFocus(info) {
     lastFocus = info;
+    if (info.editable === true) placeSinkOnField(info);
     if (info.editable === false) {
       resetSink();
       if (coarse) sink.blur();
@@ -540,12 +602,22 @@
     revealFocused();
   }
 
+  // The key strip stands in for keys a phone keyboard lacks (Tab, a remote
+  // Backspace on an empty field); it shows only while typing on a phone.
+  sink.addEventListener("focus", () => {
+    if (coarse) keysBar.hidden = false;
+  });
   sink.addEventListener("blur", () => {
+    // Closing the keyboard mid-syllable commits it, as a tap elsewhere does;
+    // otherwise the remote field keeps an uncommitted composition.
+    composing = false;
+    syncSink();
     shift = 0;
     layer.style.transform = "";
+    keysBar.hidden = true;
   });
 
-  // Navigation leaves the field the input bar was typing into.
+  // Navigation leaves the field the input was typing into.
   for (const [id, action] of [["back", "back"], ["reload", "reload"]]) {
     document.getElementById(id).addEventListener("click", () => {
       resetSink();

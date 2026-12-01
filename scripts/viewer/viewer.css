@@ -61,8 +61,9 @@ button { min-width: 40px; padding: 0 10px; touch-action: manipulation; flex: non
   #bar button { min-width: 36px; padding: 0 8px; }
   #bar { gap: 4px; }
 }
-#sink { flex: 1; min-width: 0; padding: 0 10px; font-size: 16px; }
-#sink:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* Special keys the phone keyboard lacks, shown above it while typing. */
+#keys { justify-content: flex-end; }
+#keys[hidden] { display: none; }
 #stage { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #000; }
 #layer {
   position: absolute;
@@ -90,6 +91,29 @@ button { min-width: 40px; padding: 0 10px; touch-action: manipulation; flex: non
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+/* The real input that receives typing. It sits invisibly over the remote
+   field being edited, so the phone keyboard and IME work on the spot while the
+   user sees the remote page draw the text, caret, and Korean composition. */
+#sink {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  border-radius: 0;
+  outline: none;
+  opacity: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  /* 16px or more keeps iOS from zooming in on focus. */
+  font-size: 16px;
+  pointer-events: none;
 }
 #screen {
   display: block;
