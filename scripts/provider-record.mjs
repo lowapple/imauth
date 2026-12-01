@@ -11,6 +11,7 @@ import {
   createRedactionReport,
   redactHeaders,
   redactHtml,
+  redactPostData,
   redactQueryParameters,
   redactString,
   redactUrl,
@@ -321,6 +322,7 @@ function sanitizeHar(har) {
   for (const entry of sanitized.log.entries) {
     entry.request.url = redactUrl(entry.request.url, report);
     entry.request.queryString = redactQueryParameters(entry.request.queryString, report);
+    if (entry.request.postData) entry.request.postData = redactPostData(entry.request.postData, report);
     entry.request.headers = entry.request.headers.map(({ name, value }) => ({ name, value: redactHeaders({ [name]: value }, report)[name] }));
     if (entry.response?.headers) entry.response.headers = entry.response.headers.map(({ name, value }) => ({ name, value: redactHeaders({ [name]: value }, report)[name] }));
   }

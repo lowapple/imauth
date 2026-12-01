@@ -4,7 +4,9 @@ import test from "node:test";
 import {
   artifactDirectoryName,
   redactHeaders,
+  redactFormBody,
   redactHtml,
+  redactPostData,
   redactQueryParameters,
   redactUrl,
   redactValue,
@@ -56,4 +58,22 @@ test("always removes browser cookie values", () => {
   ]);
   assert.equal(cookies[0].name, "NID_AUT");
   assert.equal(cookies[0].value, "[REDACTED]");
+});
+
+test("redacts captcha responses and account identifiers in form bodies", () => {
+  const body = "original-url=%2Fbbs%2Flogin.php&cf-turnstile-response=1.live-turnstile-token-value";
+  assert.equal(
+    redactFormBody(body),
+    "original-url=%2Fbbs%2Flogin.php&cf-turnstile-response=%5BREDACTED%5D",
+  );
+  assert.equal(
+    redactFormBody("url=https%3A%2F%2Fcineaste.co.kr&mb_id=someone&mb_password=pw&auto_login=on"),
+    "url=https%3A%2F%2Fcineaste.co.kr&mb_id=%5BREDACTED%5D&mb_password=%5BREDACTED%5D&auto_login=on",
+  );
+  assert.deepEqual(
+    redactPostData({ mimeType: "application/x-www-form-urlencoded", text: "g-recaptcha-response=abcdefghijk&wr_id=1&bo_table=x" }),
+    { mimeType: "application/x-www-form-urlencoded", text: "g-recaptcha-response=%5BREDACTED%5D&wr_id=%5BREDACTED%5D&bo_table=x" },
+  );
+  assert.deepEqual(scanSanitizedText(`"text": "${body}"`), ["captcha-response"]);
+  assert.deepEqual(scanSanitizedText(`"text": "${redactFormBody(body)}"`), []);
 });

@@ -1,6 +1,11 @@
 const REDACTED = "[REDACTED]";
 const SENSITIVE_KEY = /(?:authorization|proxy-authorization|cookie|set-cookie|password|passwd|passcode|secret|token|api[-_]?key|client[-_]?secret|access[-_]?key|session|csrf|xsrf|oauth|code|state)/i;
 const URL_KEY = /(?:code|state|token|secret|password|session|key|auth|ticket|credential)/i;
+// Form fields carry what the user typed and what challenges answered:
+// captcha responses (cf-turnstile-response, g-recaptcha-response) and account
+// identifiers (mb_id, user_id, username, email) as well as secrets.
+const FORM_KEY = /(?:pass|secret|token|key|auth|session|csrf|xsrf|code|state|nonce|response|captcha|user|login[-_]?(?:id|name)|email|account|phone|^id$|[-_]id$)/i;
+const CAPTCHA_RESPONSE = /(?:cf-turnstile|g-recaptcha|h-captcha)-response=(?!%5BREDACTED%5D|\[REDACTED\])[^&\s"]{8,}/i;
 
 export function artifactDirectoryName(domain, now = new Date()) {
   const safeDomain = String(domain)
@@ -47,6 +52,31 @@ export function redactQueryParameters(parameters, report) {
     }
     return { name, value: redactString(String(value), report) };
   });
+}
+
+/** Redacts sensitive values in an `application/x-www-form-urlencoded` body. */
+export function redactFormBody(text, report) {
+  const parameters = new URLSearchParams(String(text));
+  let changed = false;
+  for (const [name, value] of [...parameters.entries()]) {
+    if (FORM_KEY.test(name) && value !== REDACTED) {
+      parameters.set(name, REDACTED);
+      report?.redacted("form", name);
+      changed = true;
+    }
+  }
+  return changed ? parameters.toString() : String(text);
+}
+
+/** Redacts a HAR request body; form bodies are redacted field by field. */
+export function redactPostData(postData, report) {
+  if (!postData || typeof postData.text !== "string") return postData;
+  const form = /application\/x-www-form-urlencoded/i.test(postData.mimeType ?? "")
+    || /^[^\s=&]+=[^\s]*(?:&[^\s=&]+=[^\s]*)*$/.test(postData.text);
+  return {
+    ...postData,
+    text: form ? redactFormBody(postData.text, report) : redactString(postData.text, report),
+  };
 }
 
 export function redactHtml(html, report) {
@@ -108,6 +138,7 @@ export function scanSanitizedText(text) {
     ["sensitive-assignment", /(?:password|secret|token|authorization|cookie)\s*[:=]\s*(?!["']?\[REDACTED\])["']?[^\s,"']{4,}/i],
     ["password-input", /<input\b[^>]*(?:type=["']?password|name=["'][^"']*pass)[^>]*value=["'](?!\[REDACTED\])[^"']+/i],
     ["jwt", /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/],
+    ["captcha-response", CAPTCHA_RESPONSE],
   ];
   for (const [name, pattern] of patterns) if (pattern.test(text)) findings.push(name);
   return findings;
