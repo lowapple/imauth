@@ -96,16 +96,17 @@ const CLICK_SETTLE: Duration = Duration::from_secs(8);
 /// How long a submitted bot-check form gets to answer with the file.
 const SUBMIT_SETTLE: Duration = Duration::from_secs(15);
 
-/// One fetch's hold on the fetch queue. Dropping it lets the next fetch start
-/// after the pause recorded by [`Turn::finish`].
+/// One fetch's hold on the fetch queue. Dropping it, also when the fetch is
+/// cancelled, records when it ended so the next fetch waits `pause` after it.
 struct Turn<'a> {
     last: tokio::sync::MutexGuard<'a, Option<(Instant, Duration)>>,
+    pause: Duration,
     _waiting: OwnedSemaphorePermit,
 }
 
-impl Turn<'_> {
-    fn finish(mut self, pause: Duration) {
-        *self.last = Some((Instant::now(), pause));
+impl Drop for Turn<'_> {
+    fn drop(&mut self) {
+        *self.last = Some((Instant::now(), self.pause));
     }
 }
 
@@ -180,7 +181,7 @@ impl BrowserFetchUseCase {
         events: Option<&mpsc::Sender<FetchEvent>>,
     ) -> Result<FetchedPage> {
         Self::check_url(platform, url)?;
-        let turn = self.take_turn().await?;
+        let _turn = self.take_turn(self.limits.page_interval).await?;
         let result = async {
             let mut session = self.browser.acquire().await?;
             let mut progress = Progress {
@@ -206,7 +207,6 @@ impl BrowserFetchUseCase {
             result
         }
         .await;
-        turn.finish(self.limits.page_interval);
         result
     }
 
@@ -221,7 +221,7 @@ impl BrowserFetchUseCase {
         if let Some(referer) = referer_url {
             Self::check_url(platform, referer)?;
         }
-        let turn = self.take_turn().await?;
+        let _turn = self.take_turn(self.limits.file_interval).await?;
         let result = async {
             let mut session = self.browser.acquire().await?;
             let mut progress = Progress {
@@ -261,11 +261,10 @@ impl BrowserFetchUseCase {
             result
         }
         .await;
-        turn.finish(self.limits.file_interval);
         result
     }
 
-    async fn take_turn(&self) -> Result<Turn<'_>> {
+    async fn take_turn(&self, pause: Duration) -> Result<Turn<'_>> {
         let waiting = self.waiting.clone().try_acquire_owned().map_err(|_| {
             ImauthError::Busy("too many browser fetches are waiting; retry later".into())
         })?;
@@ -275,6 +274,7 @@ impl BrowserFetchUseCase {
         }
         Ok(Turn {
             last,
+            pause,
             _waiting: waiting,
         })
     }
@@ -344,15 +344,28 @@ impl BrowserFetchUseCase {
                     "the page tried to open {blocked}"
                 )));
             }
-            if !state.ready || state.url == "about:blank" {
+            if let Some(error) = state.navigation_error {
+                return Err(ImauthError::FetchFailed(format!(
+                    "{} could not be opened: {error}",
+                    without_query(url)
+                )));
+            }
+            // Until the navigation's own response arrives, the document is
+            // still the previous one (a slow download keeps the referer page).
+            if state.navigation_pending || !state.ready || state.url == "about:blank" {
                 tokio::time::sleep(POLL_INTERVAL).await;
                 continue;
             }
-            let challenge = page
+            // Only a successful check may conclude there is no bot check.
+            let checked = page
                 .evaluate_json(CHALLENGE_SCRIPT)
                 .await
                 .ok()
-                .and_then(|json| parse_challenge(&json));
+                .and_then(|json| parse_challenge(&json).ok());
+            let Some(challenge) = checked else {
+                tokio::time::sleep(POLL_INTERVAL).await;
+                continue;
+            };
             let Some(challenge) = challenge else {
                 if want == Want::Page {
                     return Ok(None);
@@ -360,6 +373,10 @@ impl BrowserFetchUseCase {
                 if submitted.is_some_and(|at| at.elapsed() < SUBMIT_SETTLE) {
                     tokio::time::sleep(POLL_INTERVAL).await;
                     continue;
+                }
+                // The file may have landed while the page was being read.
+                if let Some(file) = page.take_file().await? {
+                    return Ok(Some(file));
                 }
                 let said = state.dialog.unwrap_or(state.title);
                 return Err(ImauthError::FetchFailed(format!(
@@ -473,7 +490,9 @@ fn without_query(url: &str) -> &str {
 
 /// [`ProviderClient`] that opens the probe page in the imauth browser, for
 /// platforms whose pages a plain request cannot reach. The browser's own
-/// cookies are used; the stored ones only decide whether a check is needed.
+/// cookies are used. Its cookies are returned for saving only when its
+/// account cookie matches the stored session's; a different account makes the
+/// check inconclusive, so one account's cookies never replace another's.
 pub struct BrowserProbeClient {
     fetch: Arc<BrowserFetchUseCase>,
 }
@@ -486,7 +505,7 @@ impl BrowserProbeClient {
 
 #[async_trait]
 impl ProviderClient for BrowserProbeClient {
-    async fn get(&self, url: &str, _cookies: &[Cookie]) -> Result<ProbeAnswer> {
+    async fn get(&self, url: &str, cookies: &[Cookie]) -> Result<ProbeAnswer> {
         let parsed =
             url::Url::parse(url).map_err(|error| ImauthError::Provider(error.to_string()))?;
         let platform = Platform::for_browser_fetch(&parsed).ok_or_else(|| {
@@ -497,13 +516,35 @@ impl ProviderClient for BrowserProbeClient {
             .fetch_page_unattended(platform, url)
             .await
             .map_err(|error| ImauthError::Provider(error.to_string()))?;
+        let set_cookies = match same_account(platform, cookies, &page.cookies) {
+            Some(true) => page.cookies,
+            Some(false) => {
+                return Err(ImauthError::Provider(
+                    "the browser is signed in to a different account".into(),
+                ))
+            }
+            None => Vec::new(),
+        };
         Ok(ProbeAnswer {
             status: page.http_status,
             location: None,
             body: page.html,
-            set_cookies: page.cookies,
+            set_cookies,
         })
     }
+}
+
+/// Whether the browser holds the stored session's account; `None` when either
+/// side does not name an account.
+fn same_account(platform: Platform, stored: &[Cookie], browser: &[Cookie]) -> Option<bool> {
+    let name = platform.account_cookie_name()?;
+    let value = |cookies: &[Cookie]| {
+        cookies
+            .iter()
+            .find(|cookie| cookie.name == name && !cookie.value.is_empty())
+            .map(|cookie| cookie.value.clone())
+    };
+    Some(value(stored)? == value(browser)?)
 }
 
 #[cfg(test)]

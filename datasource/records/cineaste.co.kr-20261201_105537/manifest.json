@@ -21,11 +21,11 @@
     },
     {
       "name": "04-download-captcha",
-      "url": "https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=1255996&no=0&nonce=7a7a623637384d415735|1796097543|7d642e71937ae8de84aaf09daeaf92d075c023e6&js=on"
+      "url": "https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=1255996&no=0&nonce=[REDACTED]&js=on"
     },
     {
       "name": "05-final",
-      "url": "https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=1255996&no=0&nonce=7a7a623637384d415735|1796097543|7d642e71937ae8de84aaf09daeaf92d075c023e6&js=on"
+      "url": "https://cineaste.co.kr/bbs/download.php?bo_table=psd_caption&wr_id=1255996&no=0&nonce=[REDACTED]&js=on"
     }
   ],
   "rawArtifacts": [],

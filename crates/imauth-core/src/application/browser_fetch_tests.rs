@@ -14,6 +14,9 @@ struct World {
     http_status: Option<u16>,
     blocked: Option<String>,
     dialog: Option<String>,
+    navigation_pending: bool,
+    navigation_error: Option<String>,
+    account: Option<String>,
     html: String,
     challenge: Option<String>,
     file: Option<Result<CapturedFile>>,
@@ -48,6 +51,20 @@ const RECAPTCHA: &str = r#"{"kind":"recaptcha","solved":false,"puzzle":false,"x"
 const RECAPTCHA_SOLVED: &str = r#"{"kind":"recaptcha","solved":true,"puzzle":false,"x":30,"y":40}"#;
 const RECAPTCHA_PUZZLE: &str = r#"{"kind":"recaptcha","solved":false,"puzzle":true,"x":30,"y":40}"#;
 
+const ACCOUNT_COOKIE: &str = "6e1280981e1dfd9169c5dea9c28ff2e3";
+
+fn cineaste_cookie(name: &str, value: &str) -> Cookie {
+    Cookie {
+        name: name.into(),
+        value: value.into(),
+        domain: ".cineaste.co.kr".into(),
+        path: "/".into(),
+        expires: None,
+        http_only: true,
+        secure: true,
+    }
+}
+
 struct FakePage(Shared);
 
 #[async_trait]
@@ -56,7 +73,11 @@ impl PageDriver for FakePage {
         unreachable!()
     }
     async fn get_cookies(&self) -> Result<Vec<Cookie>> {
-        Ok(vec![
+        let account = self.0.lock().unwrap().account.clone();
+        let mut cookies = account
+            .map(|value| vec![cineaste_cookie(ACCOUNT_COOKIE, &value)])
+            .unwrap_or_default();
+        cookies.extend(vec![
             Cookie {
                 name: "PHPSESSID".into(),
                 value: "v".into(),
@@ -75,7 +96,8 @@ impl PageDriver for FakePage {
                 http_only: false,
                 secure: false,
             },
-        ])
+        ]);
+        Ok(cookies)
     }
     async fn screenshot(&self) -> Result<Vec<u8>> {
         unreachable!()
@@ -116,6 +138,8 @@ impl PageDriver for FakePage {
             http_status: world.http_status,
             blocked_url: world.blocked.clone(),
             dialog: world.dialog.clone(),
+            navigation_pending: world.navigation_pending,
+            navigation_error: world.navigation_error.clone(),
         })
     }
     async fn take_file(&self) -> Result<Option<CapturedFile>> {
@@ -648,13 +672,135 @@ async fn the_browser_probe_reads_the_page_and_returns_platform_cookies() {
     }));
     let probe = BrowserProbeClient::new(h.fetch.clone());
 
-    let answer = probe.get("https://cineaste.co.kr/", &[]).await.unwrap();
+    h.world.lock().unwrap().account = Some("same".into());
+    let stored = [cineaste_cookie(ACCOUNT_COOKIE, "same")];
+
+    let answer = probe.get("https://cineaste.co.kr/", &stored).await.unwrap();
 
     assert_eq!(answer.status, 200);
     assert_eq!(
         Platform::Cineaste.session_probe().check.judge(&answer),
         crate::domain::SessionVerdict::SignedIn
     );
-    assert_eq!(answer.set_cookies.len(), 1);
+    // The account cookie and PHPSESSID; not the foreign-domain cookie.
+    assert_eq!(answer.set_cookies.len(), 2);
     assert!(probe.get("https://example.com/", &[]).await.is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_browser_probe_never_returns_another_accounts_cookies() {
+    let h = harness(FetchLimits::default());
+    h.world.lock().unwrap().on_navigate = Some(Box::new(|w, url| show_page(w, url, "씨네스트")));
+    let probe = BrowserProbeClient::new(h.fetch.clone());
+    let stored = [cineaste_cookie(ACCOUNT_COOKIE, "stored-account")];
+
+    h.world.lock().unwrap().account = Some("other-account".into());
+    assert!(probe.get("https://cineaste.co.kr/", &stored).await.is_err());
+
+    // Without an account cookie in the browser nothing is returned to save.
+    h.world.lock().unwrap().account = None;
+    let answer = probe.get("https://cineaste.co.kr/", &stored).await.unwrap();
+    assert!(answer.set_cookies.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_slow_download_is_not_mistaken_for_the_referer_page() {
+    let h = harness(FetchLimits::default());
+    {
+        let mut w = h.world.lock().unwrap();
+        w.on_navigate = Some(Box::new(|w, url| {
+            if url == POST {
+                show_page(w, url, "post");
+            } else {
+                // The referer page stays on screen while the download waits.
+                w.navigation_pending = true;
+            }
+        }));
+        w.on_poll = Some(Box::new(|w| {
+            if w.navigation_pending && w.polls > 40 {
+                w.navigation_pending = false;
+                w.file = Some(Ok(zip(DOWNLOAD)));
+            }
+        }));
+    }
+    let (tx, _rx) = channel();
+
+    let file = h
+        .fetch
+        .fetch_attachment(Platform::Cineaste, DOWNLOAD, Some(POST), &tx)
+        .await
+        .unwrap();
+
+    assert_eq!(file.file_name, "sub.zip");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_navigation_reports_its_error() {
+    let h = harness(FetchLimits::default());
+    h.world.lock().unwrap().on_navigate = Some(Box::new(|w, _url| {
+        w.ready = true;
+        w.url = "about:blank".into();
+        w.navigation_error = Some("net::ERR_NAME_NOT_RESOLVED".into());
+    }));
+    let (tx, _rx) = channel();
+
+    let error = h
+        .fetch
+        .fetch_page(Platform::Cineaste, POST, &tx)
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(&error, ImauthError::FetchFailed(message) if message.contains("ERR_NAME_NOT_RESOLVED")),
+        "{error}"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unreadable_bot_check_result_is_not_taken_as_no_check() {
+    let h = harness(FetchLimits {
+        operation_timeout: Duration::from_secs(5),
+        ..FetchLimits::default()
+    });
+    h.world.lock().unwrap().on_navigate = Some(Box::new(|w, url| {
+        show_page(w, url, "봇 검사 중입니다");
+        w.challenge = Some("not json".into());
+    }));
+    let (tx, _rx) = channel();
+
+    let error = h
+        .fetch
+        .fetch_page(Platform::Cineaste, POST, &tx)
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, ImauthError::Timeout(_)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cancelled_fetch_still_delays_the_next_one() {
+    let h = harness(FetchLimits::default());
+    h.world.lock().unwrap().on_navigate = Some(Box::new(|w, url| {
+        show_page(w, url, "post");
+        w.ready = false;
+    }));
+    let (tx, _rx) = channel();
+
+    // The first fetch never finishes loading and is cancelled.
+    let cancelled = tokio::time::timeout(
+        Duration::from_secs(1),
+        h.fetch.fetch_page(Platform::Cineaste, POST, &tx),
+    )
+    .await;
+    assert!(cancelled.is_err());
+    let cancelled_at = Instant::now();
+    h.world.lock().unwrap().on_navigate = Some(Box::new(|w, url| show_page(w, url, "post")));
+
+    h.fetch
+        .fetch_page(Platform::Cineaste, POST, &tx)
+        .await
+        .unwrap();
+
+    let acquired = h.acquired.lock().unwrap();
+    assert!(acquired[1] - cancelled_at >= FetchLimits::default().page_interval);
 }

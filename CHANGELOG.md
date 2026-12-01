@@ -12,7 +12,7 @@
 - `BrowserService`의 `FetchPage`, `FetchAttachment`: 로그인된 imauth Chromium 안에서 페이지 HTML을 받고 첨부 파일 바이트와 이름을 받는다. 플랫폼별 허용 도메인(씨네스트, 네이버 블로그와 그 첨부 도메인) 밖으로 주 프레임이 가면 막는다. 파일은 CDP `Fetch` 응답 가로채기와 `IO.read`로 20 MiB까지 읽는다. 한 번에 하나, 요청 사이 3초(첨부 뒤 15초) 간격, 대기 4개. 봇 검사(Turnstile, reCAPTCHA v2) 체크박스는 두 번까지 눌러 보고, 그림 퍼즐이나 실패는 `CHALLENGE_REQUIRED`와 뷰어 URL로 사용자에게 넘긴다. Rust CLI와 Python CLI의 `fetch-page`, `fetch-attachment`, Python `fetch_page`/`fetch_attachment`, TypeScript `fetchPage`/`fetchAttachment`를 추가했다.
 
 ### 수정
-- provider 기록기가 폼 본문(`application/x-www-form-urlencoded`)을 필드별로 가린다. 전에는 `cf-turnstile-response` 같은 봇 검사 응답 토큰과 `mb_id` 같은 로그인 아이디가 HAR에 그대로 남는데도 `readyForGit`이 `true`였다. 남은 봇 검사 응답 토큰은 이제 `readyForGit`을 막는다.
+- provider 기록기가 요청 본문(form, JSON, multipart)을 필드별로 가린다. 전에는 `cf-turnstile-response` 같은 봇 검사 응답 토큰과 `mb_id` 같은 로그인 아이디가 HAR에 그대로 남는데도 `readyForGit`이 `true`였다. 남은 봇 검사 응답 토큰은 이제 `readyForGit`을 막는다. 다운로드 `nonce`(URL 인코딩된 것 포함)와 그누보드 회원 표시(`showSideView` 인자, 회원 이미지 경로, 회원 아이디 검색)도 가리고, 검사기는 URL 인코딩된 가림 표식(`%5BREDACTED%5D`)을 남은 비밀값으로 보지 않는다.
 
 ## [0.11.0] - 2026-12-01
 

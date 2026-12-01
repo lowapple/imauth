@@ -27,6 +27,12 @@ pub struct PageState {
     /// The last JavaScript dialog (accepted automatically so it cannot block
     /// the page).
     pub dialog: Option<String>,
+    /// A navigation started with `start_navigation` has no final main-frame
+    /// response yet, so the document shown is still the previous one.
+    pub navigation_pending: bool,
+    /// Why the last started navigation failed before any response (for
+    /// example a DNS error); a captured file does not count as a failure.
+    pub navigation_error: Option<String>,
 }
 
 /// A main-frame file response read by a guarded page.

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import grpc
+import pytest
 
 from imauth import __main__ as cli
 from imauth._converters import (
@@ -15,6 +16,7 @@ from imauth._converters import (
     platform_to_proto,
 )
 from imauth.client import ImauthClient
+from imauth.exceptions import ImauthError
 from imauth.models import FetchEvent, FetchStatus, Platform
 from imauth.v1 import browser_pb2, browser_pb2_grpc, common_pb2
 
@@ -101,6 +103,15 @@ def test_completed_attachment_keeps_file_bytes() -> None:
     assert event.status == FetchStatus.COMPLETED
     assert event.file_name == "sub.zip"
     assert event.content == b"PK\x03\x04"
+
+
+def test_unknown_fetch_status_is_an_error() -> None:
+    with pytest.raises(ImauthError, match="unknown fetch status"):
+        _ = page_event_from_proto(
+            browser_pb2.FetchPageResponse(
+                status=browser_pb2.FetchStatus.FETCH_STATUS_UNSPECIFIED
+            )
+        )
 
 
 def test_completed_page_keeps_html() -> None:

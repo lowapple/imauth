@@ -213,8 +213,12 @@ impl PageDriver for ChromiumOxidePageDriver {
     async fn start_navigation(&self, url: &str, referrer: Option<String>) -> Result<()> {
         use chromiumoxide::cdp::browser_protocol::page::NavigateParams;
         let page = self.live_page("start_navigation").await?;
-        if let Ok(shared) = self.guard_shared() {
-            fetch_guard::lock(&shared).http_status = None;
+        let shared = self.guard_shared().ok();
+        if let Some(shared) = &shared {
+            let mut shared = fetch_guard::lock(shared);
+            shared.http_status = None;
+            shared.navigation_pending = true;
+            shared.navigation_error = None;
         }
         let mut params = NavigateParams::new(url);
         params.referrer = referrer;
@@ -233,10 +237,24 @@ impl PageDriver for ChromiumOxidePageDriver {
             Ok(Ok(response)) => {
                 if let Some(error) = response.result.error_text.as_deref() {
                     tracing::debug!(%error, "navigation did not commit");
+                    // The guard aborts a captured file on purpose; any other
+                    // error means the navigation produced nothing.
+                    if let Some(shared) = &shared {
+                        let mut shared = fetch_guard::lock(shared);
+                        if shared.file.is_none() && shared.blocked_url.is_none() {
+                            shared.navigation_pending = false;
+                            shared.navigation_error = Some(error.to_string());
+                        }
+                    }
                 }
                 Ok(())
             }
-            Ok(Err(error)) => Err(error),
+            Ok(Err(error)) => {
+                if let Some(shared) = &shared {
+                    fetch_guard::lock(shared).navigation_pending = false;
+                }
+                Err(error)
+            }
             // A slow server leaves the navigation pending; state() follows it.
             Err(_) => Ok(()),
         }
@@ -259,6 +277,8 @@ impl PageDriver for ChromiumOxidePageDriver {
             http_status: shared.http_status,
             blocked_url: shared.blocked_url.clone(),
             dialog: shared.dialog.clone(),
+            navigation_pending: shared.navigation_pending,
+            navigation_error: shared.navigation_error.clone(),
         })
     }
 

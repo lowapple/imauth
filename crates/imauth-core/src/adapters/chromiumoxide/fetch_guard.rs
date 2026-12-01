@@ -30,6 +30,10 @@ const READ_CHUNK_BYTES: i64 = 1024 * 1024;
 /// What the interception task has seen; read by the page driver.
 #[derive(Debug, Default)]
 pub(crate) struct GuardShared {
+    /// Set by `start_navigation`, cleared by the navigation's final (non
+    /// redirect) main-frame response or by its failure.
+    pub navigation_pending: bool,
+    pub navigation_error: Option<String>,
     pub http_status: Option<u16>,
     pub blocked_url: Option<String>,
     pub dialog: Option<String>,
@@ -133,18 +137,34 @@ async fn on_paused(
         if allowed {
             return continue_request(page, request_id).await;
         }
-        lock(shared).blocked_url = Some(without_query(&event.request.url));
+        {
+            let mut shared = lock(shared);
+            shared.blocked_url = Some(without_query(&event.request.url));
+            shared.navigation_pending = false;
+        }
         return fail_request(page, request_id, ErrorReason::BlockedByClient).await;
     }
     let Some(status) = event.response_status_code else {
+        // The response failed (an error reason instead of a status).
+        lock(shared).navigation_pending = false;
         return continue_request(page, request_id).await;
     };
     let status = u16::try_from(status).unwrap_or(0);
-    lock(shared).http_status = Some(status);
     let headers = event.response_headers.as_deref().unwrap_or(&[]);
     let content_type = header(headers, "content-type").unwrap_or_default();
     let disposition = header(headers, "content-disposition");
-    if !guard.capture_files || !is_file_response(status, &content_type, disposition.as_deref()) {
+    let capture =
+        guard.capture_files && is_file_response(status, &content_type, disposition.as_deref());
+    {
+        let mut shared = lock(shared);
+        shared.http_status = Some(status);
+        // A redirect leads to another request of the same navigation, and a
+        // file being read is finished only once it is stored below.
+        if !capture && !(300..400).contains(&status) {
+            shared.navigation_pending = false;
+        }
+    }
+    if !capture {
         return continue_request(page, request_id).await;
     }
 
@@ -153,13 +173,17 @@ async fn on_paused(
         Some(length) if length > guard.max_file_bytes => Err(too_large(guard.max_file_bytes)),
         _ => read_body(page, &request_id, guard.max_file_bytes).await,
     };
-    lock(shared).file = Some(read.map(|bytes| CapturedFile {
-        url: event.request.url.clone(),
-        http_status: status,
-        content_type,
-        content_disposition: disposition,
-        bytes,
-    }));
+    {
+        let mut shared = lock(shared);
+        shared.file = Some(read.map(|bytes| CapturedFile {
+            url: event.request.url.clone(),
+            http_status: status,
+            content_type,
+            content_disposition: disposition,
+            bytes,
+        }));
+        shared.navigation_pending = false;
+    }
     // The body has been taken (or is not wanted); stop the navigation so the
     // browser neither renders nor downloads it.
     fail_request(page, request_id, ErrorReason::Aborted).await

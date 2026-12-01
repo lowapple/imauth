@@ -222,7 +222,7 @@ pub(crate) async fn run(
             )?;
             let mut stream = client.fetch_attachment(request).await?.into_inner();
             let file = completed(&mut stream).await?;
-            let path = out_dir.join(&file.file_name);
+            let path = out_dir.join(local_file_name(&file.file_name)?);
             std::fs::write(&path, &file.content)?;
             println!(
                 "{} ({} bytes, {})",
@@ -234,6 +234,15 @@ pub(crate) async fn run(
         Commands::Provider { .. } => return Err("Provider commands must run locally".into()),
     }
     Ok(())
+}
+
+/// The last path component of a server-chosen file name, so a name such as
+/// `../x` or `/etc/x` cannot leave the output directory.
+fn local_file_name(name: &str) -> Result<&std::ffi::OsStr, Box<dyn std::error::Error>> {
+    std::path::Path::new(name)
+        .file_name()
+        .filter(|base| *base != "." && *base != "..")
+        .ok_or_else(|| format!("the server sent an unusable file name: {name:?}").into())
 }
 
 /// The progress fields both fetch responses share.
@@ -284,6 +293,15 @@ fn format_validation(result: &ValidationResult) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_file_names_stay_inside_the_output_directory() {
+        assert_eq!(local_file_name("sub.zip").unwrap(), "sub.zip");
+        assert_eq!(local_file_name("../escape.zip").unwrap(), "escape.zip");
+        assert_eq!(local_file_name("/etc/passwd").unwrap(), "passwd");
+        assert!(local_file_name("..").is_err());
+        assert!(local_file_name("").is_err());
+    }
 
     #[test]
     fn validation_output_shows_whether_the_provider_answered() {

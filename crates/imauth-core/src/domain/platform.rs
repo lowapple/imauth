@@ -9,6 +9,8 @@ const KEEP_SIGNED_IN_CINEASTE: &str = "(() => { const box = document.getElementB
 /// Gnuboard stores cookies under md5(name); this is md5("ck_auto"), the
 /// auto-login key issued only when "자동로그인" is on.
 const CINEASTE_AUTO_LOGIN_COOKIE: &str = "a3e94372a6379bc1ae3698dfdf38595b";
+/// md5("ck_mb_id"): the member ID Gnuboard stores next to the auto-login key.
+const CINEASTE_ACCOUNT_COOKIE: &str = "6e1280981e1dfd9169c5dea9c28ff2e3";
 
 /// A provider request used to check a stored session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -301,6 +303,16 @@ impl Platform {
             Platform::Novelpia => "AUTOLOGIN",
             Platform::Munpia => "TOKEN",
             Platform::Cineaste => CINEASTE_AUTO_LOGIN_COOKIE,
+        }
+    }
+
+    /// Cookie that names the signed-in account, for platforms whose session
+    /// is checked in the shared browser: the browser's cookies are kept only
+    /// when this cookie matches the stored session's.
+    pub fn account_cookie_name(&self) -> Option<&'static str> {
+        match self {
+            Platform::Cineaste => Some(CINEASTE_ACCOUNT_COOKIE),
+            _ => None,
         }
     }
 

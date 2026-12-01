@@ -67,11 +67,10 @@ pub struct Challenge {
     pub y: f64,
 }
 
-/// Reads [`CHALLENGE_SCRIPT`]'s JSON result.
-pub fn parse_challenge(json: &str) -> Option<Challenge> {
+/// Reads [`CHALLENGE_SCRIPT`]'s JSON result: `Ok(None)` only when the page
+/// has no bot check, an error when the result cannot be read.
+pub fn parse_challenge(json: &str) -> Result<Option<Challenge>, serde_json::Error> {
     serde_json::from_str::<Option<Challenge>>(json)
-        .ok()
-        .flatten()
 }
 
 /// The file name from `Content-Disposition` (`filename*` first, then
@@ -217,16 +216,19 @@ mod tests {
 
     #[test]
     fn challenge_json_is_parsed() {
-        assert_eq!(parse_challenge("null"), None);
-        assert_eq!(parse_challenge("not json"), None);
+        assert_eq!(parse_challenge("null").unwrap(), None);
+        assert!(parse_challenge("not json").is_err());
+        assert!(parse_challenge(r#"{"kind":"other"}"#).is_err());
         let challenge = parse_challenge(
             r#"{"kind":"recaptcha","solved":true,"puzzle":false,"x":33.0,"y":135.0}"#,
         )
+        .unwrap()
         .unwrap();
         assert_eq!(challenge.kind, ChallengeKind::Recaptcha);
         assert!(challenge.solved && !challenge.puzzle);
         assert_eq!(
             parse_challenge(r#"{"kind":"turnstile","solved":false,"puzzle":false,"x":1,"y":2}"#)
+                .unwrap()
                 .unwrap()
                 .kind,
             ChallengeKind::Turnstile

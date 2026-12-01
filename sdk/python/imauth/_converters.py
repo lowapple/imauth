@@ -1,5 +1,6 @@
 """Shared proto <-> model converters used by both sync and async clients."""
 
+from imauth.exceptions import ImauthError
 from imauth.models import (
     AuthEvent,
     AuthStatus,
@@ -96,8 +97,20 @@ def auth_event_from_proto(event) -> AuthEvent:
     )
 
 
+class UnknownFetchStatusError(ImauthError):
+    """The server sent a fetch status this SDK does not know."""
+
+    def __init__(self, value: int) -> None:
+        super().__init__(f"unknown fetch status {value}")
+
+
 def _fetch_status(value: int) -> FetchStatus:
-    return _FETCH_STATUS_MAP.get(value, FetchStatus.LOADING)
+    # An unknown status (UNSPECIFIED or one a newer server added) must not
+    # read as "still loading", or callers would wait forever.
+    status = _FETCH_STATUS_MAP.get(value)
+    if status is None:
+        raise UnknownFetchStatusError(value)
+    return status
 
 
 def page_event_from_proto(event: browser_pb2.FetchPageResponse) -> FetchEvent:
