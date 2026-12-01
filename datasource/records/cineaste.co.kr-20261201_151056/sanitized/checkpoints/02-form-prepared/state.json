@@ -1,0 +1,171 @@
+{
+  "url": "https://cineaste.co.kr/bbs/login.php",
+  "title": "로그인 > 씨네스트",
+  "cookies": [
+    {
+      "name": "NAC",
+      "value": "[REDACTED]",
+      "domain": ".naver.com",
+      "path": "/",
+      "expires": 1830652047.142654,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "NACT",
+      "value": "[REDACTED]",
+      "domain": ".naver.com",
+      "path": "/",
+      "expires": 1796178447.143745,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "BA_DEVICE",
+      "value": "[REDACTED]",
+      "domain": ".blog.naver.com",
+      "path": "/",
+      "expires": 1830652047,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "NNB",
+      "value": "[REDACTED]",
+      "domain": ".naver.com",
+      "path": "/",
+      "expires": 1830656582.017832,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "VISITOR_INFO1_LIVE",
+      "value": "[REDACTED]",
+      "domain": ".youtube.com",
+      "path": "/",
+      "expires": 1811648614.900788,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://cineaste.co.kr",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "VISITOR_PRIVACY_METADATA",
+      "value": "[REDACTED]",
+      "domain": ".youtube.com",
+      "path": "/",
+      "expires": 1811648614.900834,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://cineaste.co.kr",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "__Secure-YNID",
+      "value": "[REDACTED]",
+      "domain": ".youtube.com",
+      "path": "/",
+      "expires": 1811644539.254218,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://cineaste.co.kr",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "__Secure-ROLLOUT_TOKEN",
+      "value": "[REDACTED]",
+      "domain": ".youtube.com",
+      "path": "/",
+      "expires": 1811644544.254414,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://cineaste.co.kr",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "BUC",
+      "value": "[REDACTED]",
+      "domain": ".naver.com",
+      "path": "/",
+      "expires": 1830656582.017994,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "PHPSESSID",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "g5_bot_ok",
+      "value": "[REDACTED]",
+      "domain": "cineaste.co.kr",
+      "path": "/",
+      "expires": 1796192259.008987,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "2a0d2363701f23f8a75028924a3af643",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1796192259.073628,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "dable_uid",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830665859.581501,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga_L401Q8F24E",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830665859.367063,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830665859.367817,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "storage": {
+    "localStorage": {
+      "_grecaptcha": "09AKhCRwgrCbNts27ME8IkM5HQ0clJq4wcjd21_kIsTNFH_w7qHBlRed_fP5w7wMZrKpOJqA4Ood6PNDWnmiVggR8doEzAnJGCNtHBiecvj-QbBxPtQwlQlPbnKMf8zFKN",
+      "_dbl_prefs__cineaste.co.kr": "{\"val\":{\"service\":null,\"sp_client\":null,\"searchad\":null,\"cid\":\"93293019.1796105859219\",\"is_new_cid\":true,\"tcfapiSet\":\"0\",\"gdpr\":\"0\",\"reco_log_host\":\"https://api.dable.io/rlog\"},\"until\":1796109459266}"
+    },
+    "sessionStorage": "[REDACTED]"
+  }
+}

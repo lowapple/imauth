@@ -1,10 +1,19 @@
 const REDACTED = "[REDACTED]";
 const SENSITIVE_KEY = /(?:authorization|proxy-authorization|cookie|set-cookie|password|passwd|passcode|secret|token|api[-_]?key|client[-_]?secret|access[-_]?key|session|csrf|xsrf|oauth|code|state)/i;
+// Account identifiers: Novelpia's mem_no, Gnuboard's mb_id, and the usual
+// member/user ID and number spellings.
+const ACCOUNT_KEY = /(?:^|[^a-z])(?:mem(?:ber)?|mb|user)[-_]?(?:no|id|idx|srl|num)(?:$|[^a-z])/i;
+const ACCOUNT_ASSIGNMENT = /(\b(?:const|let|var)\s+(?:mem(?:ber)?|mb|user)[-_]?(?:no|id|idx|srl|num)\s*=\s*["']?)(?!\[REDACTED\])[^\s"';,]+/gi;
 const URL_KEY = /(?:code|state|token|secret|password|session|key|auth|ticket|credential|nonce)/i;
 // Form fields carry what the user typed and what challenges answered:
 // captcha responses (cf-turnstile-response, g-recaptcha-response) and account
 // identifiers (mb_id, user_id, username, email) as well as secrets.
 const FORM_KEY = /(?:pass|secret|token|key|auth|session|csrf|xsrf|code|state|nonce|response|captcha|user|login[-_]?(?:id|name)|email|account|phone|^id$|[-_]id$)/i;
+// Request bodies carry what was typed, under names no list can predict
+// (Novelpia posts its password as `wd`). Every value is redacted unless its
+// field is a known navigation or option field; FORM_KEY still wins.
+const SAFE_BODY_KEY = /^(?:url|original[-_]?url|return[-_]?url|redirect[-_]?r?url|next|auto[-_]?login|idsave|remember(?:[-_]?me)?|bo_table|lang|locale|cmd|mode|act|action|type|format|page|no|js)$/i;
+const keepBodyValue = (key) => SAFE_BODY_KEY.test(key) && !FORM_KEY.test(key) && !ACCOUNT_KEY.test(key);
 const CAPTCHA_FIELD = "(?:cf-turnstile|g-recaptcha|h-captcha)-response";
 // A captcha answer left in a form (`name=value`), JSON (`"name": "value"`), or
 // multipart (`name="name"` header, blank line, value) body.
@@ -40,7 +49,7 @@ export function redactUrl(value, report) {
   try {
     const url = new URL(value);
     for (const key of [...url.searchParams.keys()]) {
-      if (URL_KEY.test(key)) {
+      if (URL_KEY.test(key) || ACCOUNT_KEY.test(key)) {
         url.searchParams.set(key, REDACTED);
         report?.redacted("query", key);
       }
@@ -53,7 +62,7 @@ export function redactUrl(value, report) {
 
 export function redactQueryParameters(parameters, report) {
   return (parameters ?? []).map(({ name, value }) => {
-    if (URL_KEY.test(name)) {
+    if (URL_KEY.test(name) || ACCOUNT_KEY.test(name)) {
       report?.redacted("query", name);
       return { name, value: REDACTED };
     }
@@ -66,7 +75,7 @@ export function redactFormBody(text, report) {
   const parameters = new URLSearchParams(String(text));
   let changed = false;
   for (const [name, value] of [...parameters.entries()]) {
-    if (FORM_KEY.test(name) && value !== REDACTED) {
+    if (!keepBodyValue(name) && value !== "" && value !== REDACTED) {
       parameters.set(name, REDACTED);
       report?.redacted("form", name);
       changed = true;
@@ -84,7 +93,7 @@ function redactJsonBody(text, report) {
     return null;
   }
   const walk = (value, key = "") => {
-    if (key && FORM_KEY.test(key) && (typeof value === "string" || typeof value === "number")) {
+    if (key && !keepBodyValue(key) && (typeof value === "string" || typeof value === "number") && value !== "") {
       report?.redacted("json-body", key);
       return REDACTED;
     }
@@ -102,7 +111,7 @@ function redactMultipartBody(text, report) {
   return text.replace(
     /(Content-Disposition:[^\r\n]*\bname="([^"]*)"[^\r\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n)([^\r\n]*)/gi,
     (whole, head, name, value) => {
-      if (!FORM_KEY.test(name) || value === REDACTED) return whole;
+      if (keepBodyValue(name) || value === "" || value === REDACTED) return whole;
       report?.redacted("multipart", name);
       return `${head}${REDACTED}`;
     },
@@ -141,7 +150,7 @@ export function redactHtml(html, report) {
 
 export function redactValue(value, report, key = "") {
   if (typeof value === "string" && /url$/i.test(key)) return redactUrl(value, report);
-  if (SENSITIVE_KEY.test(key)) {
+  if (SENSITIVE_KEY.test(key) || ACCOUNT_KEY.test(key)) {
     report?.redacted("json", key);
     return REDACTED;
   }
@@ -152,7 +161,11 @@ export function redactValue(value, report, key = "") {
       return Object.fromEntries(
         Object.entries(value).map(([childKey, child]) => [
           childKey,
-          childKey === "value" ? REDACTED : redactValue(child, report, childKey),
+          childKey === "value"
+            ? REDACTED
+            : childKey === "name"
+              ? redactCookieName(String(child), report)
+              : redactValue(child, report, childKey),
         ]),
       );
     }
@@ -161,6 +174,14 @@ export function redactValue(value, report, key = "") {
     );
   }
   return typeof value === "string" ? redactString(value, report) : value;
+}
+
+// Some sites name cookies after the account (`is_member_4013944_...`); a
+// separated run of five or more digits is treated as an account number.
+function redactCookieName(name, report) {
+  const redacted = name.replace(/(?<=^|[_.-])\d{5,}(?=$|[_.-])/g, REDACTED);
+  if (redacted !== name) report?.redacted("cookie-name", "account number");
+  return redacted;
 }
 
 export function redactString(value, report) {
@@ -179,6 +200,8 @@ export function redactString(value, report) {
     [/showSideView\(this,\s*'[^']*',\s*'[^']*',\s*'[^']*',\s*'[^']*'\)/g, "showSideView(this, '[REDACTED]', '[REDACTED]', '[REDACTED]', '[REDACTED]')"],
     [/(member_image\/)[^/"'\s<>]+\/[^."'\s<>]+(\.[a-z]+)/gi, "$1[REDACTED]$2"],
     [/(sfl=mb_id[^&"'\s<>]*(?:&amp;|&)stx=)[^&"'\s<>]+/gi, "$1[REDACTED]"],
+    // Account numbers assigned in page scripts (Novelpia's `const mem_no = ...`).
+    [ACCOUNT_ASSIGNMENT, "$1[REDACTED]"],
   ];
   for (const [pattern, replacement] of patterns) {
     const before = output;
@@ -198,6 +221,7 @@ export function scanSanitizedText(text) {
     ["jwt", /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/],
     ["captcha-response", CAPTCHA_RESPONSE],
     ["nonce", /(?<![A-Za-z])nonce(?:=|%3D)(?!\[REDACTED\]|%5BREDACTED%5D)[^&\s"'<>]{6,}/i],
+    ["account-number", new RegExp(ACCOUNT_ASSIGNMENT.source, "i")],
   ];
   for (const [name, pattern] of patterns) if (pattern.test(text)) findings.push(name);
   return findings;

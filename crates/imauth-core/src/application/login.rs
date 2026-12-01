@@ -171,6 +171,21 @@ impl LoginUseCase {
                 Err(failure) => return Err(failure),
             }
         }
+        let automatic_enabled = self.bitwarden.items.contains_key(platform.as_str());
+        if automatic_enabled {
+            // Without it a rejected automatic login can leave an alert()
+            // blocking the page handed to the viewer.
+            match preparation
+                .run(page.add_init_script(include_str!("login/submission.js")))
+                .await
+            {
+                Ok(()) => {}
+                Err(LoginFailure::Operation(error)) => {
+                    tracing::warn!(%error, "automatic login setup script failed");
+                }
+                Err(failure) => return Err(failure),
+            }
+        }
         preparation
             .run(page.navigate(platform.login_url(), self.page_timeout.as_secs()))
             .await?;
@@ -185,7 +200,6 @@ impl LoginUseCase {
                 Err(failure) => return Err(failure),
             }
         }
-        let automatic_enabled = self.bitwarden.items.contains_key(platform.as_str());
         let mut automatic_cookies = if automatic_enabled {
             let automatic = LoginControl {
                 deadline: Instant::now() + bitwarden::AUTOMATIC_TIMEOUT,

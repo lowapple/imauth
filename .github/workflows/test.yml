@@ -141,3 +141,9 @@ jobs:
           scripts/provider-record-redaction.test.mjs
           scripts/provider-record-filesystem.test.mjs
           scripts/provider-record-output-root.test.mjs
+      - name: test login page scripts
+        run: >-
+          node --test
+          scripts/bitwarden-login.test.mjs
+          scripts/cineaste-login.test.mjs
+          scripts/login-submission.test.mjs

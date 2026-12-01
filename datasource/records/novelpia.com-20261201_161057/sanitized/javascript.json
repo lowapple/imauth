@@ -1,0 +1,488 @@
+[
+  {
+    "url": "https://novelpia.com/js/novelpia.js?v=1795140642",
+    "sha256": "7902104c077e8a2ca4a4ff20431b7af236c51211cd2897f6f0c3903b47cbb1df",
+    "bytes": 42411,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/jquery/jquery_cookie.js",
+    "sha256": "96dccaa929e6a14f0f439d8597777a97b22720516942d36fc625ae11e85c3ada",
+    "bytes": 3252,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/lang.ko.js",
+    "sha256": "c63000eebb6235c88e38c189aa04c5a7691b4bbe246d6c56aa6fc89bd7cde14f",
+    "bytes": 5364,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/jquery-toggles/toggles.min.js",
+    "sha256": "2130b5e0e4fa2bb8044e3e4c5ccb7c9eff687243c1ce22ad934d2158b94a8aad",
+    "bytes": 2408,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/http-vue-loader.js",
+    "sha256": "f25d937d0301214e87fd5cfac268bef8914bc9cfefa225310bafd70a7b9bdd6a",
+    "bytes": 10945,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jquery_toastr.min.js",
+    "sha256": "ee74bbdb99c1cd83dfe17594bdeba68832d5c38144be889d3d041bdcbd8765f7",
+    "bytes": 5542,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/amanda2.js?tmp=2",
+    "sha256": "03a8ba4b17580b65b0cf0b01b4ed0049b9f6ed4732a04129d3ea77c4405e4497",
+    "bytes": 2286,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/lazyload.js?tmp=1",
+    "sha256": "0d35c9801629eaa1f4b339877bcb034072e08d78bde788ac29826aca4cc4301c",
+    "bytes": 2211,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jquery.switcher.min.js",
+    "sha256": "e4f8674759e4e2e1f88c28973eb037cde61e08993bed6d35f6841c0c9a7159f9",
+    "bytes": 646,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jdetects.min.js?tmp=5",
+    "sha256": "8806071392d30812fbab512fce271241d50e6d24e0a6e8d7c03dd849f23cb471",
+    "bytes": 1425,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/jquery/jquery.min.js",
+    "sha256": "0108cf57a5359cdecc80699650b912a11731d0aeaec300d884a9d658ed96b295",
+    "bytes": 84347,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/ramda.min.js?v=1",
+    "sha256": "935f5b0ca7b3254e343f3c9036f31b45c4e9b017052e4e934a2b5286a0b86e11",
+    "bytes": 93740,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/axios.min.js",
+    "sha256": "ea52c2604519304144d7267cf90f912ee6b092b2c5505576948568fe653dcac0",
+    "bytes": 14357,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/popper.js/popper.js?tmp=1",
+    "sha256": "56bc2c934923131bdf600179dbf3833c0f458428e0512ab592110340cc0a08d7",
+    "bytes": 81216,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/bootstrap/bootstrap.js",
+    "sha256": "d4b9a08cb76970294b39bfc3c10caae6a4dd82d405bd8c620113211c5a23c877",
+    "bytes": 111390,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/vue.production.js",
+    "sha256": "29296ccacaa9ed35ed168fc51e36f54fd6f8db9c7786bbf38cc59a27229ba5c2",
+    "bytes": 93670,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/dotlottie-player.js",
+    "sha256": "432bfa5fad29a88d6fcc0da3b5d4d3b3520049d2972c6010af3999f6b7cbbbc9",
+    "bytes": 37888,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/moment.min.js",
+    "sha256": "f75e854d2cfa3a479d435e57a9986b184f2e5e78030e4bb1c87648729b839675",
+    "bytes": 369177,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jquery.swiper.js",
+    "sha256": "b13dbcc175a8dafa8cc4f5d68953757b39ce82498fa443cc92aa16c24ca3bee4",
+    "bytes": 139839,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/sub_menu_v3_component.js?v=1795140642",
+    "sha256": "d7348127b4baae6c1c942b9e932afcd75d206257bc5c6faf8b9809ead1d38084",
+    "bytes": 7690,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/origin_bn_v2_component.js?v=1789624793",
+    "sha256": "210e6827b61b468f2e5df3f34c2a9845856d73c91469916043ae9b941bc57d0d",
+    "bytes": 3513,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/realtime_hot_v2_section.js?v=1789713065",
+    "sha256": "91f050cc221e333c593af56a67c13bf48f485f8214d40b635a782a1a76f86434",
+    "bytes": 13964,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/pick_v2_curation.js?v=1789624793",
+    "sha256": "426bb84d940f8072acdc5739e10cd2226ba1904322672485b5e3df8668dde32c",
+    "bytes": 5707,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/basic_v2_curation.js?v=1789713065",
+    "sha256": "0b57f22793dbb3c6f534b77942ca3271e307d93d375c6ec0259237d1d9b9a984",
+    "bytes": 5256,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/chatple_curation.js?v=1795140642",
+    "sha256": "5bf9ce024240348047455cdcd56a35aee66a3b3d297d3b67ff4f74521e4f6e85",
+    "bytes": 4275,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/free_ticket_floating.js?v=1760926096",
+    "sha256": "4024f41cc35e197dfc799348f65dd1c2bd9fff90516381c7769fcec8f81c6485",
+    "bytes": 1210,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/event_alarm_floating.js?v=1760926096",
+    "sha256": "14e4b0a228ba47ab3013c5432ab90c185fad0dd7c8d28fd8632c888e5599efda",
+    "bytes": 669,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/contest_v2_curation.js?v=1790823222",
+    "sha256": "d7396995af2f0a77b7f48bfaa5a88bf16c301de36738c9b01a757491216e1a8f",
+    "bytes": 4520,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/basic_floating.js?v=1789713065",
+    "sha256": "d4b324bd35198ad1ae19a14971fc15d0131cf63f70b1c18617fa49c5b4726f2b",
+    "bytes": 2944,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/openstore_trial_emoticon_modal.js?v=1760926096",
+    "sha256": "a522769bbfb5983c00ad57837a749918b3b4618d9ceb686f0902c13fe4a3e122",
+    "bytes": 5100,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/event_bn_component.js?v=1760926096",
+    "sha256": "797d9011fd52440250659630d09ff8aecac17e1c04b236be589f960032dcb309",
+    "bytes": 3944,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/million_curation.js?v=1760926096",
+    "sha256": "ab81345c84a412e5c45a5d279febacebc6878e954de9fd16c9750d1e60b4ff53",
+    "bytes": 3493,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/theme_pick_curation.js?v=1789624793",
+    "sha256": "e6e92760216310649625e3023aae5b677372480a7fd8761cd040d6e6c611c7c0",
+    "bytes": 6397,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/review_curation.js?v=1789713065",
+    "sha256": "42fc0930d543c85fead8b33e95d9bb6e50f5242ce5d57233bf7555bf65aed143",
+    "bytes": 5453,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-ODPU3M3Z.js",
+    "sha256": "484ac65c2945b08d4b4cbb55f8d4419eda7f5b8dfd6d5c7812dfbc79eb351518",
+    "bytes": 25420,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-ZWH2ESXT.js",
+    "sha256": "8d55f6cfff6ae76862c1efb51a56705223e347f80da7c1394c2121eefdf3b1e9",
+    "bytes": 296,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-HDDX7F4A.js",
+    "sha256": "fc85185913bc6e44bcc281c657080677a6736af3f83f9febe86c2726c6b2befe",
+    "bytes": 597,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-TRZ6EGBZ.js",
+    "sha256": "2256c0cbc5bc4c242c7648e2b331b0bf85b71980126dd441d46eb587609dc5e8",
+    "bytes": 60054,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/lottie_svg-MJGYILXD-NRTSROOT.js",
+    "sha256": "97668e7ab681c6b07984d276c2ed0a59d565f9d26e5a5f568a93901db437c44c",
+    "bytes": 244605,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/novelpia.js?v=1795140642",
+    "sha256": "7902104c077e8a2ca4a4ff20431b7af236c51211cd2897f6f0c3903b47cbb1df",
+    "bytes": 42411,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/jquery/jquery.min.js",
+    "sha256": "0108cf57a5359cdecc80699650b912a11731d0aeaec300d884a9d658ed96b295",
+    "bytes": 84347,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/jquery/jquery_cookie.js",
+    "sha256": "96dccaa929e6a14f0f439d8597777a97b22720516942d36fc625ae11e85c3ada",
+    "bytes": 3252,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/ramda.min.js?v=1",
+    "sha256": "935f5b0ca7b3254e343f3c9036f31b45c4e9b017052e4e934a2b5286a0b86e11",
+    "bytes": 93740,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/lang.ko.js",
+    "sha256": "c63000eebb6235c88e38c189aa04c5a7691b4bbe246d6c56aa6fc89bd7cde14f",
+    "bytes": 5364,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/jquery-toggles/toggles.min.js",
+    "sha256": "2130b5e0e4fa2bb8044e3e4c5ccb7c9eff687243c1ce22ad934d2158b94a8aad",
+    "bytes": 2408,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/http-vue-loader.js",
+    "sha256": "f25d937d0301214e87fd5cfac268bef8914bc9cfefa225310bafd70a7b9bdd6a",
+    "bytes": 10945,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jquery_toastr.min.js",
+    "sha256": "ee74bbdb99c1cd83dfe17594bdeba68832d5c38144be889d3d041bdcbd8765f7",
+    "bytes": 5542,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/amanda2.js?tmp=2",
+    "sha256": "03a8ba4b17580b65b0cf0b01b4ed0049b9f6ed4732a04129d3ea77c4405e4497",
+    "bytes": 2286,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/lazyload.js?tmp=1",
+    "sha256": "0d35c9801629eaa1f4b339877bcb034072e08d78bde788ac29826aca4cc4301c",
+    "bytes": 2211,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jquery.switcher.min.js",
+    "sha256": "e4f8674759e4e2e1f88c28973eb037cde61e08993bed6d35f6841c0c9a7159f9",
+    "bytes": 646,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jdetects.min.js?tmp=5",
+    "sha256": "8806071392d30812fbab512fce271241d50e6d24e0a6e8d7c03dd849f23cb471",
+    "bytes": 1425,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/popper.js/popper.js?tmp=1",
+    "sha256": "56bc2c934923131bdf600179dbf3833c0f458428e0512ab592110340cc0a08d7",
+    "bytes": 81216,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/bootstrap/bootstrap.js",
+    "sha256": "d4b9a08cb76970294b39bfc3c10caae6a4dd82d405bd8c620113211c5a23c877",
+    "bytes": 111390,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/moment.min.js",
+    "sha256": "f75e854d2cfa3a479d435e57a9986b184f2e5e78030e4bb1c87648729b839675",
+    "bytes": 369177,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/axios.min.js",
+    "sha256": "ea52c2604519304144d7267cf90f912ee6b092b2c5505576948568fe653dcac0",
+    "bytes": 14357,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/vue.production.js",
+    "sha256": "29296ccacaa9ed35ed168fc51e36f54fd6f8db9c7786bbf38cc59a27229ba5c2",
+    "bytes": 93670,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/dotlottie-player.js",
+    "sha256": "432bfa5fad29a88d6fcc0da3b5d4d3b3520049d2972c6010af3999f6b7cbbbc9",
+    "bytes": 37888,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-ODPU3M3Z.js",
+    "sha256": "484ac65c2945b08d4b4cbb55f8d4419eda7f5b8dfd6d5c7812dfbc79eb351518",
+    "bytes": 25420,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-TRZ6EGBZ.js",
+    "sha256": "2256c0cbc5bc4c242c7648e2b331b0bf85b71980126dd441d46eb587609dc5e8",
+    "bytes": 60054,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-HDDX7F4A.js",
+    "sha256": "fc85185913bc6e44bcc281c657080677a6736af3f83f9febe86c2726c6b2befe",
+    "bytes": 597,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/lib/dotlottie/chunk-ZWH2ESXT.js",
+    "sha256": "8d55f6cfff6ae76862c1efb51a56705223e347f80da7c1394c2121eefdf3b1e9",
+    "bytes": 296,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/jquery.swiper.js",
+    "sha256": "b13dbcc175a8dafa8cc4f5d68953757b39ce82498fa443cc92aa16c24ca3bee4",
+    "bytes": 139839,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/sub_menu_v3_component.js?v=1795140642",
+    "sha256": "d7348127b4baae6c1c942b9e932afcd75d206257bc5c6faf8b9809ead1d38084",
+    "bytes": 7690,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/free_ticket_floating.js?v=1760926096",
+    "sha256": "4024f41cc35e197dfc799348f65dd1c2bd9fff90516381c7769fcec8f81c6485",
+    "bytes": 1210,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/event_alarm_floating.js?v=1760926096",
+    "sha256": "14e4b0a228ba47ab3013c5432ab90c185fad0dd7c8d28fd8632c888e5599efda",
+    "bytes": 669,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/basic_floating.js?v=1789713065",
+    "sha256": "d4b324bd35198ad1ae19a14971fc15d0131cf63f70b1c18617fa49c5b4726f2b",
+    "bytes": 2944,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/openstore_trial_emoticon_modal.js?v=1760926096",
+    "sha256": "a522769bbfb5983c00ad57837a749918b3b4618d9ceb686f0902c13fe4a3e122",
+    "bytes": 5100,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/realtime_hot_v2_section.js?v=1789713065",
+    "sha256": "91f050cc221e333c593af56a67c13bf48f485f8214d40b635a782a1a76f86434",
+    "bytes": 13964,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/contest_v2_curation.js?v=1790823222",
+    "sha256": "d7396995af2f0a77b7f48bfaa5a88bf16c301de36738c9b01a757491216e1a8f",
+    "bytes": 4520,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/pick_v2_curation.js?v=1789624793",
+    "sha256": "426bb84d940f8072acdc5739e10cd2226ba1904322672485b5e3df8668dde32c",
+    "bytes": 5707,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/review_curation.js?v=1789713065",
+    "sha256": "42fc0930d543c85fead8b33e95d9bb6e50f5242ce5d57233bf7555bf65aed143",
+    "bytes": 5453,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/basic_v2_curation.js?v=1789713065",
+    "sha256": "0b57f22793dbb3c6f534b77942ca3271e307d93d375c6ec0259237d1d9b9a984",
+    "bytes": 5256,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/chatple_curation.js?v=1795140642",
+    "sha256": "5bf9ce024240348047455cdcd56a35aee66a3b3d297d3b67ff4f74521e4f6e85",
+    "bytes": 4275,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/theme_pick_curation.js?v=1789624793",
+    "sha256": "e6e92760216310649625e3023aae5b677372480a7fd8761cd040d6e6c611c7c0",
+    "bytes": 6397,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/million_curation.js?v=1760926096",
+    "sha256": "ab81345c84a412e5c45a5d279febacebc6878e954de9fd16c9750d1e60b4ff53",
+    "bytes": 3493,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/origin_bn_v2_component.js?v=1789624793",
+    "sha256": "210e6827b61b468f2e5df3f34c2a9845856d73c91469916043ae9b941bc57d0d",
+    "bytes": 3513,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/event_bn_component.js?v=1760926096",
+    "sha256": "797d9011fd52440250659630d09ff8aecac17e1c04b236be589f960032dcb309",
+    "bytes": 3944,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/payment_fail_modal.js?v=1760926096",
+    "sha256": "6ad1d66c6136338c8548267f875138c52369bd135a38151396e168b5c4c83dff",
+    "bytes": 3498,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/million_band_curation.js?v=1790905544",
+    "sha256": "cfaa2c475e739fb5c0baf7b49f144f3dc35b01a8856050c8bfd20843a191db2a",
+    "bytes": 9723,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/emoticon_curation.js?v=1789624793",
+    "sha256": "5b43a67143fffc36fcac9f32505853c625a2a73cdb69502fee1cf2606a6e7c77",
+    "bytes": 6516,
+    "contentType": "application/javascript"
+  },
+  {
+    "url": "https://novelpia.com/js/component/main/custom_curation.js?v=1760926096",
+    "sha256": "5606316a068690d326fa708013f3e33720c8879ba5d4bbb3805a7794ce4673b9",
+    "bytes": 5373,
+    "contentType": "application/javascript"
+  }
+]

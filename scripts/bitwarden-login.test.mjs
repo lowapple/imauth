@@ -67,3 +67,131 @@ test("leaves cross-origin, ambiguous, and CAPTCHA forms untouched", () => {
     assert.equal(page.submits(), 0);
   }
 });
+
+function cineastePage(url, { form = true, captcha = false, rejected = null } = {}) {
+  class HTMLInputElement {
+    get value() { return this.currentValue; }
+    set value(value) { this.currentValue = value; }
+    dispatchEvent() {}
+    getClientRects() { return [{}]; }
+  }
+  let submits = 0;
+  const button = { type: "submit", getClientRects: () => [{}], hasAttribute: () => false, click: () => submits++ };
+  const formElement = {
+    method: "post",
+    action: "https://cineaste.co.kr/bbs/login_check.php",
+    querySelectorAll: () => [button],
+  };
+  const username = new HTMLInputElement();
+  const password = new HTMLInputElement();
+  password.type = "password";
+  username.form = formElement;
+  password.form = formElement;
+  const values = new Map(rejected === null ? [] : [["imauth-login-rejected", rejected]]);
+  const sessionStorage = {
+    getItem: (key) => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  const top = {};
+  top.top = top;
+  const context = {
+    URL,
+    HTMLInputElement,
+    Event: class {},
+    window: top,
+    location: new URL(url),
+    sessionStorage,
+    document: {
+      querySelector: () => captcha ? {} : null,
+      querySelectorAll: (selector) => !form ? [] : selector === "#login_id" ? [username] : selector === "#login_pw" ? [password] : [],
+    },
+    setTimeout: (fn) => fn(),
+  };
+  const loginUrl = "https://cineaste.co.kr/bbs/login.php";
+  return {
+    run: (settings) => vm.runInNewContext(worker, context)({ loginUrl, cineaste: true, fields: ["#login_id", "#login_pw"], ...settings }),
+    submits: () => submits,
+    values,
+    username: () => username.value,
+  };
+}
+
+test("waits through the Cineaste bot check and marks the submission it makes", () => {
+  const checking = cineastePage("https://cineaste.co.kr/bbs/login.php", { form: false });
+  assert.equal(checking.run({ mode: "inspect" }), "waiting");
+  assert.equal(checking.run({ mode: "login", username: "u", password: "p" }), "waiting");
+
+  const page = cineastePage("https://cineaste.co.kr/bbs/login.php?url=%2F");
+  assert.equal(page.run({ mode: "login", username: "u", password: "p" }), "submitted");
+  assert.equal(page.username(), "u");
+  assert.equal(page.submits(), 1);
+  assert.equal(page.values.get("imauth-login-submitted"), "1");
+});
+
+test("reports Cineaste completion, rejection, and reCAPTCHA", () => {
+  assert.equal(cineastePage("https://cineaste.co.kr/").run({ mode: "inspect" }), "complete");
+  assert.equal(cineastePage("https://www.cineaste.co.kr/bbs/board.php").run({ mode: "inspect" }), "complete");
+  assert.equal(cineastePage("https://cineaste.co.kr/bbs/login_check.php").run({ mode: "inspect" }), "waiting");
+  const rejected = cineastePage("https://cineaste.co.kr/bbs/login.php", { rejected: "wrong password" });
+  assert.equal(rejected.run({ mode: "inspect" }), "rejected");
+  assert.equal(rejected.values.has("imauth-login-rejected"), false);
+  assert.equal(cineastePage("https://cineaste.co.kr/bbs/login.php", { captcha: true }).run({ mode: "inspect" }), "challenge");
+});
+
+function novelpiaPage({ open = true } = {}) {
+  class HTMLInputElement {
+    get value() { return this.currentValue; }
+    set value(value) { this.currentValue = value; }
+    dispatchEvent() {}
+    getClientRects() { return open ? [{}] : []; }
+  }
+  let submits = 0;
+  const button = { type: "submit", getClientRects: () => [{}], hasAttribute: () => false, click: () => submits++ };
+  const form = { method: "post", action: "https://novelpia.com/proc/login", querySelectorAll: () => [button] };
+  const email = new HTMLInputElement();
+  const password = new HTMLInputElement();
+  password.type = "password";
+  email.form = form;
+  password.form = form;
+  const values = new Map();
+  const top = {};
+  top.top = top;
+  const context = {
+    URL, HTMLInputElement, Event: class {}, window: top,
+    location: new URL("https://novelpia.com/login/"),
+    sessionStorage: {
+      getItem: (key) => values.has(key) ? values.get(key) : null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: (key) => values.delete(key),
+    },
+    document: {
+      querySelector: () => null,
+      querySelectorAll: (selector) => selector.endsWith("[name=email]") ? [email] : selector.endsWith("[name=wd]") ? [password] : [],
+    },
+    setTimeout: (fn) => fn(),
+  };
+  const fields = ["#login_box input[name=email]", "#login_box input[name=wd]"];
+  return {
+    run: (settings) => vm.runInNewContext(worker, context)({ loginUrl: "https://novelpia.com/login/", fields, ...settings }),
+    submits: () => submits,
+    values,
+    email: () => email.value,
+  };
+}
+
+test("fills the Novelpia dialog only once it is open and reports its rejection", () => {
+  const closed = novelpiaPage({ open: false });
+  assert.equal(closed.run({ mode: "login", username: "u@example.test", password: "p" }), "waiting");
+  assert.equal(closed.submits(), 0);
+
+  const page = novelpiaPage();
+  assert.equal(page.run({ mode: "login", username: "u@example.test", password: "p" }), "submitted");
+  assert.equal(page.email(), "u@example.test");
+  assert.equal(page.submits(), 1);
+  assert.equal(page.values.get("imauth-login-submitted"), "1");
+
+  page.values.set("imauth-login-rejected", "비밀번호가 틀립니다");
+  assert.equal(page.run({ mode: "inspect" }), "rejected");
+  assert.equal(page.values.has("imauth-login-rejected"), false);
+});

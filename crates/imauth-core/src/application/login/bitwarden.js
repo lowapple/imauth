@@ -4,12 +4,26 @@
     if (settings.mode === "inspect" && settings.munpia && location.origin === "https://www.munpia.com") {
         return "complete";
     }
+    const captcha = () => document.querySelector(".g-recaptcha, iframe[src*='/recaptcha/']");
+    if (settings.mode === "inspect") {
+        // submission.js records the provider's rejection alert after a submit made here.
+        let rejected = null;
+        try {
+            rejected = sessionStorage.getItem("imauth-login-rejected");
+            sessionStorage.removeItem("imauth-login-rejected");
+        } catch {}
+        if (rejected !== null) return "rejected";
+    }
+    if (settings.mode === "inspect" && settings.cineaste &&
+        ["https://cineaste.co.kr", "https://www.cineaste.co.kr"].includes(location.origin)) {
+        if (captcha()) return "challenge";
+        return ["/bbs/login.php", "/bbs/login_check.php"].includes(location.pathname) ? "waiting" : "complete";
+    }
     if (location.origin !== login.origin) return "waiting";
 
     const buttons = (root) => [...root.querySelectorAll("button, input[type=submit], a")];
     const visible = (control) => control && !control.disabled && control.getClientRects().length > 0;
     const one = (matches) => matches.length === 1 ? matches[0] : null;
-    const captcha = () => document.querySelector(".g-recaptcha, iframe[src*='/recaptcha/']");
     const submitButton = (form) => one([...form.querySelectorAll("button, input[type=submit]")].filter(button => button.type === "submit"));
     const safeForm = (form, button) => form && button && form.method === "post" &&
         new URL(form.action).origin === login.origin &&
@@ -61,6 +75,10 @@
     fill(username, settings.username);
     fill(password, settings.password);
     if (!visible(button)) return "waiting";
+    try {
+        sessionStorage.removeItem("imauth-login-rejected");
+        sessionStorage.setItem("imauth-login-submitted", "1");
+    } catch {}
     setTimeout(() => button.click(), 0);
     return "submitted";
 })

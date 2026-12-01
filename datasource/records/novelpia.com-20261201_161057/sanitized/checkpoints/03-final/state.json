@@ -1,0 +1,760 @@
+{
+  "url": "about:blank",
+  "title": "",
+  "cookies": [
+    {
+      "name": "c",
+      "value": "[REDACTED]",
+      "domain": ".creativecdn.com",
+      "path": "/",
+      "expires": 1827642909.981283,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "audit_p",
+      "value": "[REDACTED]",
+      "domain": ".rubiconproject.com",
+      "path": "/",
+      "expires": 1827642967.261608,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "khaos_p",
+      "value": "[REDACTED]",
+      "domain": ".rubiconproject.com",
+      "path": "/",
+      "expires": 1827642967.261668,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "receive-cookie-deprecation",
+      "value": "[REDACTED]",
+      "domain": ".rubiconproject.com",
+      "path": "/",
+      "expires": 1803882967.261691,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "t_pt_gid",
+      "value": "[REDACTED]",
+      "domain": ".taboola.com",
+      "path": "/",
+      "expires": 1827643476.887329,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "g5_bot_ok",
+      "value": "[REDACTED]",
+      "domain": "cineaste.co.kr",
+      "path": "/",
+      "expires": 1796194331.075633,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "2a0d2363701f23f8a75028924a3af643",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1796194331.137912,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga_L401Q8F24E",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830667931.260392,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830667931.260929,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "dable_uid",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1830667931.811721,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "PHPSESSID",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "2e61f26e7a4e8194d3d5d054536403e0",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "6e1280981e1dfd9169c5dea9c28ff2e3",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1798786331.464252,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "a3e94372a6379bc1ae3698dfdf38595b",
+      "value": "[REDACTED]",
+      "domain": ".cineaste.co.kr",
+      "path": "/",
+      "expires": 1798786331.464282,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "NUAID",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.934626,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "MSAFJKERDGJ",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "UAID",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.934935,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "UXID",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.935039,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "USID",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.935119,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "UNID",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.935198,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "_login_env_",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.935279,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "SESSION",
+      "value": "[REDACTED]",
+      "domain": "nssl.munpia.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_weblog_session",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1796109737.727268,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "MUNPIA_CLIENT_ID",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1827643937.72785,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "visitLastTime",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1796194337,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_drawer",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.846533,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_tab",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.846724,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_filter_collapsed",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.846798,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_fav_filter_collapsed",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.84687,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_filters",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.846957,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_fav_filters",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.84704,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_page",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.847116,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "mp_sidesearch_fav_page",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.847186,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "MUNPIA_NELO_SESSION",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1796109737.852496,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "NMSAFJKERDGJ",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "NUSID",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.934731,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "PCAU",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937.935355,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "TOKEN",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667937.935438,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_gcl_au",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1803883937,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ab.storage.deviceId.ffe814ca-cb07-4a5b-8723-1344cdf22119",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667938,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ab.storage.sessionId.ffe814ca-cb07-4a5b-8723-1344cdf22119",
+      "value": "[REDACTED]",
+      "domain": ".munpia.com",
+      "path": "/",
+      "expires": 1830667938,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "USERKEY",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1827645068.833812,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "LOGINKEY",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1827645068.833906,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "NPK1201",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796195468.833967,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "SITE_LANG",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796281873,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "REF_DATA",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1827645074,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1830669069.500155,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "return_pid",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796112674,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "event_100_modal",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "PRIVATE_MODE",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1827645074,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "VP",
+      "value": "[REDACTED]",
+      "domain": ".contextweb.com",
+      "path": "/",
+      "expires": 1827213071.055306,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "ts",
+      "value": "[REDACTED]",
+      "domain": ".creativecdn.com",
+      "path": "/",
+      "expires": 1827645071.143355,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "_fbp",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1803885073,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "tk_id",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1830669071.474628,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "t_se_id",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796110871,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "tk_key",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1830669071,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "t_u_so",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796110871,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "t_u_me",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796110871,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_twpid",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1829805073.780491,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Strict"
+    },
+    {
+      "name": "__cf_bm",
+      "value": "[REDACTED]",
+      "domain": ".twitter.com",
+      "path": "/",
+      "expires": 1796110871.858207,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "__cf_bm",
+      "value": "[REDACTED]",
+      "domain": ".t.co",
+      "path": "/",
+      "expires": 1796110871.872405,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "_redirectrurl",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1827645072,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "cto_bundle",
+      "value": "[REDACTED]",
+      "domain": ".criteo.com",
+      "path": "/",
+      "expires": 1829805074.370902,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://novelpia.com",
+      "_crHasCrossSiteAncestor": true
+    },
+    {
+      "name": "cto_bundle",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1830273073,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_gcl_au",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1803885069,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "novelpia_login",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796195473.753506,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "AUTOLOGIN",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1827645073.753628,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "ISLOGIN",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1827645073.753667,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga_X2P0SJ3118",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1830669073.77681,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_twsid",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1829805073.779295,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "Strict"
+    },
+    {
+      "name": "__rtbh.lid",
+      "value": "[REDACTED]",
+      "domain": "novelpia.com",
+      "path": "/",
+      "expires": 1827645074,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "__rtbh.uid",
+      "value": "[REDACTED]",
+      "domain": "novelpia.com",
+      "path": "/",
+      "expires": 1827645074,
+      "httpOnly": false,
+      "secure": true,
+      "sameSite": "None"
+    },
+    {
+      "name": "is_member_[REDACTED]_gift_trial_emoticon",
+      "value": "[REDACTED]",
+      "domain": ".novelpia.com",
+      "path": "/",
+      "expires": 1796195474,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "storage": {
+    "localStorage": {},
+    "sessionStorage": "[REDACTED]"
+  }
+}

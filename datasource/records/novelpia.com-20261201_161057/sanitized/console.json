@@ -1,0 +1,8 @@
+[
+  {
+    "timestamp": "2026-12-01T07:11:13.882Z",
+    "type": "pageerror",
+    "text": "$ is not defined",
+    "pageUrl": "https://novelpia.com/proc/login"
+  }
+]

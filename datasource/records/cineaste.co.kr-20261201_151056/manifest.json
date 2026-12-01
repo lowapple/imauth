@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "status": "completed",
+  "createdAt": "2026-12-01T06:18:13.330Z",
+  "sourceUrl": "https://cineaste.co.kr/bbs/login.php",
+  "providerDomain": "cineaste.co.kr",
+  "captureMode": "cdp",
+  "detailLevel": "standard",
+  "checkpoints": [
+    {
+      "name": "01-initial",
+      "url": "https://cineaste.co.kr/bbs/login.php"
+    },
+    {
+      "name": "02-form-prepared",
+      "url": "https://cineaste.co.kr/bbs/login.php"
+    },
+    {
+      "name": "03-after-login",
+      "url": "about:blank"
+    },
+    {
+      "name": "04-final",
+      "url": "about:blank"
+    }
+  ],
+  "rawArtifacts": [],
+  "sanitizedArtifacts": [
+    "HTML checkpoints",
+    "cookie/storage state",
+    "HAR",
+    "console warnings/errors",
+    "JavaScript inventory"
+  ],
+  "sanitizedOmissions": [
+    "raw values",
+    "screenshots",
+    "Playwright trace",
+    "JavaScript bodies"
+  ],
+  "sanitizedFiles": [
+    {
+      "path": "sanitized/checkpoints/01-initial/page.html",
+      "sha256": "0657a2fe9eca96a6db4a7a72ed1accf3b05284a82e69a968496a7a54d603e1d1",
+      "bytes": 4639
+    },
+    {
+      "path": "sanitized/checkpoints/01-initial/state.json",
+      "sha256": "b7918c9c6b63159163cc27b4a7735ead2af932deb1cd233f9ebc35353cbbbfdb",
+      "bytes": 3231
+    },
+    {
+      "path": "sanitized/checkpoints/02-form-prepared/page.html",
+      "sha256": "86a44020674d9552a84a8b9c16a8f461119d667b123e3e5a3732cb6ac8e02681",
+      "bytes": 73854
+    },
+    {
+      "path": "sanitized/checkpoints/02-form-prepared/state.json",
+      "sha256": "f4c8d8877d8c58d960b9783125cf250710bf0153b9fe0775af823628f92935b8",
+      "bytes": 4403
+    },
+    {
+      "path": "sanitized/checkpoints/03-after-login/page.html",
+      "sha256": "a7fe83ec64bb23eb28090598db3d166ed98e52e39d1afbbfd74c579553f93e4e",
+      "bytes": 39
+    },
+    {
+      "path": "sanitized/checkpoints/03-after-login/state.json",
+      "sha256": "4bda86a118c5ddf22fe10a8f6d72d3cadb8f2bd6f78bfa3e8941597fb9b5dc5e",
+      "bytes": 4668
+    },
+    {
+      "path": "sanitized/checkpoints/04-final/page.html",
+      "sha256": "a7fe83ec64bb23eb28090598db3d166ed98e52e39d1afbbfd74c579553f93e4e",
+      "bytes": 39
+    },
+    {
+      "path": "sanitized/checkpoints/04-final/state.json",
+      "sha256": "5b9d6b808fffdd286378c18c30e28f8f5be99290d69b0928f80d2dec1e1117a3",
+      "bytes": 4668
+    },
+    {
+      "path": "sanitized/console.json",
+      "sha256": "a734f5416b95b570b67a56ab343ca452fa8ce0ede8a14f8fa010b975d05558b9",
+      "bytes": 27803
+    },
+    {
+      "path": "sanitized/javascript.json",
+      "sha256": "a71f6a0a84bffbee805e1ae3147541d84890a5f009536ab94b2fa95a3e17d4f7",
+      "bytes": 6347
+    },
+    {
+      "path": "sanitized/network.har",
+      "sha256": "bdce8a3028b13811624a8cbdee16cd0be9388e3c32e5e315a54e711bbf1239d7",
+      "bytes": 1315083
+    }
+  ],
+  "readyForGit": true
+}

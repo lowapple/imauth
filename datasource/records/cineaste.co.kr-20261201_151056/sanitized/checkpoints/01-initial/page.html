@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>봇 검사 중입니다</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async="" defer="" onerror="g5BotBlockError('script-blocked')"></script>
+<style>
+*{box-sizing:border-box; line-height:100%;}
+html, body{margin:0px; padding:0px; background-color:#263038; overflow:auto; box-sizing:border-box;}
+#loading-table-wrapper{display:table; position:fixed; top:0px; left:0px; width:100%; height:100%;}
+#loading-box{display:table-cell; vertical-align:middle;}
+#box{background-color:#333; background-color:rgba(0,0,0,0.3); width:300px; max-width:94%; min-height:300px; margin-left:auto; margin-right:auto; border-radius:10px; padding:50px 20px;}
+#box .message{color:#fff; font-size:20px; text-align:center; margin-bottom:30px; line-height:1.2;}
+.cf-turnstile{display:flex; justify-content:center; min-height:65px;}
+#status{color:#ffd0d0; font-size:14px; line-height:1.5; text-align:center; margin-top:20px; word-break:keep-all;}
+#retry{display:none; margin:16px auto 0; padding:10px 22px; font-size:15px; color:#fff; background:#3b6ea5; border:0; border-radius:6px; cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="loading-table-wrapper">
+    <div id="loading-box">
+        <div id="box">
+            <div class="message">잠시만 기다려주세요...<br>봇인지 확인 중입니다.</div>
+            <form action="https://cineaste.co.kr/index.php" id="check-form" method="post">
+                <input type="hidden" id="original-url" name="original-url" value="/bbs/login.php">
+                <div class="cf-turnstile" data-sitekey="0x4AAAAAADjvex0P8iU9m_sE" data-callback="g5BotBlockTurnstileCallback" data-error-callback="g5BotBlockError" data-expired-callback="g5BotBlockExpired" data-timeout-callback="g5BotBlockExpired" data-language="ko" data-action="homepage"><div><div></div><input type="hidden" name="cf-turnstile-response" id="cf-chl-widget-yskaw_response"></div></div>
+            </form>
+            <div id="status">확인이 지연되고 있습니다. 광고·추적 차단 확장 프로그램이나 VPN을 끄고 '다시 시도'를 눌러주세요. (진단: 스크립트 로드됨 / 위젯 생성 안 됨)</div>
+            <button type="button" id="retry" style="display: block;">다시 시도</button>
+            <noscript><div style="color:#ffd0d0;font-size:14px;text-align:center;margin-top:20px;">봇 확인을 위해 JavaScript를 켜주세요.</div></noscript>
+        </div>
+    </div>
+</div>
+<script>
+var g5bbDone = false;
+
+function g5BotBlockShow(msg) {
+    document.getElementById("status").textContent = msg;
+    document.getElementById("retry").style.display = "block";
+}
+
+function g5BotBlockTurnstileCallback(token) {
+    g5bbDone = true;
+    var checkForm = document.getElementById("check-form");
+    if(typeof(checkForm) != 'undefined' && checkForm != null) checkForm.submit();
+}
+
+function g5BotBlockError(code) {
+    g5BotBlockShow("봇 확인 중 오류가 발생했습니다. (코드: " + code + ") 쿠키 허용 여부, 광고·추적 차단 확장 프로그램, VPN을 확인한 뒤 '다시 시도'를 눌러주세요.");
+    return true;
+}
+
+function g5BotBlockExpired() {
+    g5BotBlockShow("확인 시간이 만료되었습니다. '다시 시도'를 눌러주세요.");
+    return true;
+}
+
+document.getElementById("retry").addEventListener("click", function () {
+    if (window.turnstile) {
+        document.getElementById("status").textContent = "";
+        this.style.display = "none";
+        window.turnstile.reset();
+    } else {
+        location.reload();
+    }
+});
+
+// 쿠키가 꺼져 있으면 통과 기록을 저장할 수 없어 같은 화면이 반복됨
+if (navigator.cookieEnabled === false) {
+    g5BotBlockShow("브라우저에서 쿠키가 차단되어 있습니다. 쿠키를 허용한 뒤 다시 시도해주세요.");
+}
+
+// 15초 넘게 진행되지 않으면 안내
+setTimeout(function () {
+    if (!g5bbDone && document.getElementById("status").textContent === "") {
+        var hasApi   = (typeof window.turnstile !== "undefined");
+        var hasFrame = !!document.querySelector(".cf-turnstile iframe");
+        g5BotBlockShow("확인이 지연되고 있습니다. 광고·추적 차단 확장 프로그램이나 VPN을 끄고 '다시 시도'를 눌러주세요. "
+            + "(진단: 스크립트 " + (hasApi ? "로드됨" : "로드 안 됨")
+            + " / 위젯 " + (hasFrame ? "생성됨" : "생성 안 됨") + ")");
+    }
+}, 15000);
+</script>
+
+</body></html>

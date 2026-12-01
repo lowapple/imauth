@@ -31,6 +31,7 @@ const consoleEvents = [];
 const networkEntries = [];
 const scriptArtifacts = [];
 const checkpoints = [];
+let checkpointSequence = 0;
 const pending = new Set();
 const requestEntries = new WeakMap();
 let scriptSequence = 0;
@@ -81,7 +82,9 @@ try {
         break;
       }
       if (command.startsWith("checkpoint ")) {
-        await captureCheckpoint(command.slice("checkpoint ".length));
+        // A failed checkpoint must not end the recording and lose what was captured.
+        await captureCheckpoint(command.slice("checkpoint ".length))
+          .catch((error) => console.error(`Checkpoint failed: ${error.message}`));
       } else {
         console.log("Expected: checkpoint <name>, finish, or abort");
       }
@@ -187,8 +190,25 @@ function installCapture(browserContext) {
   });
   browserContext.on("requestfailed", (request) => {
     const entry = requestEntries.get(request);
-    if (entry) entry.response = { _error: request.failure()?.errorText ?? "request failed" };
+    if (entry) entry.response = failedResponse(request.failure()?.errorText ?? "request failed");
   });
+}
+
+// A HAR response needs every field even when the request never got one, or
+// HAR readers reject the file.
+function failedResponse(error) {
+  return {
+    status: 0,
+    statusText: "",
+    httpVersion: "",
+    headers: [],
+    cookies: [],
+    content: { size: 0, mimeType: "" },
+    redirectURL: "",
+    headersSize: -1,
+    bodySize: -1,
+    _error: error,
+  };
 }
 
 function installPageCapture(candidate) {
@@ -209,14 +229,29 @@ function installPageCapture(candidate) {
 
 async function captureCheckpoint(name) {
   const safeName = String(name).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "checkpoint";
-  const uniqueName = `${String(checkpoints.length + 1).padStart(2, "0")}-${safeName}`;
-  const activePages = context.pages().filter((candidate) => !candidate.isClosed());
-  page = activePages.at(-1) ?? page;
-  const [html, cookies, storage] = await Promise.all([
-    page.content(),
-    context.cookies(),
-    page.evaluate(() => ({ localStorage: { ...localStorage }, sessionStorage: { ...sessionStorage } })).catch(() => ({ localStorage: {}, sessionStorage: {} })),
-  ]);
+  // Numbered per attempt so a retry after a failed capture never reuses a
+  // directory that may hold its partial files.
+  checkpointSequence += 1;
+  const uniqueName = `${String(checkpointSequence).padStart(2, "0")}-${safeName}`;
+  let html;
+  let cookies;
+  let storage;
+  // The newest tab can close while it is captured (a login tab after success);
+  // fall back to another open tab.
+  for (let attempt = 0; ; attempt += 1) {
+    const activePages = context.pages().filter((candidate) => !candidate.isClosed());
+    page = activePages.at(-1) ?? page;
+    try {
+      [html, cookies, storage] = await Promise.all([
+        pageContent(page),
+        context.cookies(),
+        page.evaluate(() => ({ localStorage: { ...localStorage }, sessionStorage: { ...sessionStorage } })).catch(() => ({ localStorage: {}, sessionStorage: {} })),
+      ]);
+      break;
+    } catch (error) {
+      if (attempt >= 2 || !page.isClosed()) throw error;
+    }
+  }
   if (options.deep) {
     const rawDirectory = path.join(rawRoot, "checkpoints", uniqueName);
     await ensurePrivateDirectory(rawDirectory);
@@ -229,6 +264,20 @@ async function captureCheckpoint(name) {
   }
   checkpoints.push({ name: uniqueName, url: page.url(), title: await page.title(), html, cookies, storage });
   console.log(`Captured checkpoint: ${uniqueName}`);
+}
+
+// page.content() fails while the page is navigating, for example right after
+// a login form submits; wait for the next document instead.
+async function pageContent(target) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await target.content();
+    } catch (error) {
+      if (attempt >= 4 || !/navigating/i.test(error.message)) throw error;
+      await target.waitForLoadState("domcontentloaded", { timeout: 10_000 }).catch(() => {});
+      await target.waitForTimeout(250).catch(() => {});
+    }
+  }
 }
 
 async function finish(status) {
@@ -335,7 +384,7 @@ function buildHar() {
       version: "1.2",
       creator: { name: "imauth-provider-recorder", version: "1" },
       pages: [],
-      entries: networkEntries.map(({ _startedAt, _resourceType, ...entry }) => ({ ...entry, response: entry.response ?? { _error: "response unavailable" } })),
+      entries: networkEntries.map(({ _startedAt, _resourceType, ...entry }) => ({ ...entry, response: entry.response ?? failedResponse("response unavailable") })),
     },
   };
 }
