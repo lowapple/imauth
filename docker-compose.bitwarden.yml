@@ -1,0 +1,10 @@
+services:
+  server:
+    image: ${IMAUTH_BITWARDEN_IMAGE:?Set the Bitwarden-enabled server image}
+    command: ["serve", "--config", "/run/imauth-bitwarden/config.toml"]
+    environment:
+      BITWARDENCLI_APPDATA_DIR: /data/bitwarden
+      IMAUTH_BW_SESSION_FILE: /run/imauth-bitwarden/session
+    volumes:
+      - ${IMAUTH_BITWARDEN_DIR:?Set the Bitwarden integration directory}/profile:/data/bitwarden
+      - ${IMAUTH_BITWARDEN_DIR:?Set the Bitwarden integration directory}/runtime:/run/imauth-bitwarden:ro

@@ -67,6 +67,12 @@ pub struct SecurityConfig {
     pub encryption_key: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct BitwardenConfig {
+    #[serde(default)]
+    pub items: std::collections::BTreeMap<String, String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     #[serde(default)]
@@ -79,6 +85,8 @@ pub struct Config {
     pub security: SecurityConfig,
     #[serde(default)]
     pub session: SessionConfig,
+    #[serde(default)]
+    pub bitwarden: BitwardenConfig,
 }
 
 fn default_grpc_addr() -> String {
@@ -155,6 +163,7 @@ impl Default for Config {
                 encryption_key: None,
             },
             session: SessionConfig::default(),
+            bitwarden: BitwardenConfig::default(),
         }
     }
 }

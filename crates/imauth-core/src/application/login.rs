@@ -1,3 +1,4 @@
+mod bitwarden;
 mod control;
 #[cfg(test)]
 mod lifecycle_tests;
@@ -34,6 +35,7 @@ pub struct LoginUseCase {
     login_timeout: Duration,
     preparation_timeout: Duration,
     page_timeout: Duration,
+    bitwarden: crate::config::BitwardenConfig,
 }
 
 impl LoginUseCase {
@@ -50,12 +52,18 @@ impl LoginUseCase {
             login_timeout,
             preparation_timeout: DEFAULT_PREPARATION_TIMEOUT,
             page_timeout: DEFAULT_PAGE_TIMEOUT,
+            bitwarden: Default::default(),
         }
     }
 
     pub fn with_browser_timeouts(mut self, preparation: Duration, page: Duration) -> Self {
         self.preparation_timeout = preparation;
         self.page_timeout = page;
+        self
+    }
+
+    pub fn with_bitwarden(mut self, config: crate::config::BitwardenConfig) -> Self {
+        self.bitwarden = config;
         self
     }
 
@@ -151,6 +159,18 @@ impl LoginUseCase {
             Some(format!("Opening {} login page...", platform.as_str())),
         );
         preparation.run(self.sessions.update(session)).await?;
+        if platform == Platform::Cineaste {
+            match preparation
+                .run(page.add_init_script(include_str!("login/cineaste.js")))
+                .await
+            {
+                Ok(()) => {}
+                Err(LoginFailure::Operation(error)) => {
+                    tracing::warn!(%error, "Cineaste login setup script failed");
+                }
+                Err(failure) => return Err(failure),
+            }
+        }
         preparation
             .run(page.navigate(platform.login_url(), self.page_timeout.as_secs()))
             .await?;
@@ -165,17 +185,46 @@ impl LoginUseCase {
                 Err(failure) => return Err(failure),
             }
         }
-        session.transition(
-            SessionState::WaitingForUser,
-            Some("Waiting for user to log in via browser".into()),
-        );
-        preparation.run(self.sessions.update(session)).await?;
-        preparation
-            .run(send(
-                preparation.tx,
-                LoginEvent::WaitingForUser(session.clone(), browser.viewer_url()),
-            ))
-            .await?;
+        let automatic_enabled = self.bitwarden.items.contains_key(platform.as_str());
+        let mut automatic_cookies = if automatic_enabled {
+            let automatic = LoginControl {
+                deadline: Instant::now() + bitwarden::AUTOMATIC_TIMEOUT,
+                stage: "automatic login",
+                ..*preparation
+            };
+            match automatic
+                .run(bitwarden::attempt(&self.bitwarden, platform, page.as_ref()))
+                .await
+            {
+                Ok(cookies) => cookies,
+                Err(LoginFailure::Operation(_) | LoginFailure::TimedOut(_)) => None,
+                Err(failure) => return Err(failure),
+            }
+        } else {
+            None
+        };
+        if automatic_cookies.is_none() {
+            session.transition(
+                SessionState::WaitingForUser,
+                Some("Waiting for user to log in via browser".into()),
+            );
+            let handoff = if automatic_enabled {
+                LoginControl {
+                    deadline: Instant::now() + CLEANUP_TIMEOUT,
+                    stage: "viewer handoff",
+                    ..*preparation
+                }
+            } else {
+                LoginControl { ..*preparation }
+            };
+            handoff.run(self.sessions.update(session)).await?;
+            handoff
+                .run(send(
+                    preparation.tx,
+                    LoginEvent::WaitingForUser(session.clone(), browser.viewer_url()),
+                ))
+                .await?;
+        }
 
         let control = LoginControl {
             deadline: Instant::now() + self.login_timeout,
@@ -187,13 +236,17 @@ impl LoginUseCase {
             if control.run(self.sessions.get(&session.id)).await?.is_none() {
                 return Err(LoginFailure::Cancelled);
             }
-            let result = control.run(async {
-                tokio::select! {
-                    biased;
-                    cookies = page.get_cookies() => cookies,
-                    _ = browser.wait_disconnected() => Err(crate::ImauthError::Browser("CDP disconnected".into())),
-                }
-            }).await;
+            let result = if let Some(cookies) = automatic_cookies.take() {
+                Ok(cookies)
+            } else {
+                control.run(async {
+                    tokio::select! {
+                        biased;
+                        cookies = page.get_cookies() => cookies,
+                        _ = browser.wait_disconnected() => Err(crate::ImauthError::Browser("CDP disconnected".into())),
+                    }
+                }).await
+            };
             match result {
                 Ok(raw) => {
                     errors = 0;

@@ -7,7 +7,7 @@ pub enum AuthCheckpoint {
 }
 
 /// Pure decision: given a page's cookies, check if the user has logged in.
-/// Login is now user-driven — we only detect session cookie presence.
+/// The caller drives login. This check detects session cookie presence.
 pub fn classify_auth_state(cookies: Vec<Cookie>, platform: Platform) -> AuthCheckpoint {
     if platform.has_session_cookie(&cookies) {
         AuthCheckpoint::Connected(platform.filter_cookies(cookies))
