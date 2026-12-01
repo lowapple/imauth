@@ -40,7 +40,7 @@ def _install_cookies(session: list[Cookie], cdp: Callable[..., object]) -> None:
     if not cookies:
         message = "imauth has no stored cookies for this platform"
         raise ImauthNotFoundError(message)
-    cdp("Storage.setCookies", cookies=cookies)
+    _ = cdp("Storage.setCookies", cookies=cookies)
 
 
 def login_and_restore(

@@ -6,8 +6,6 @@ from imauth.models import AuthEvent, AuthStatus, Cookie, Platform
 
 
 def test_login_and_restore_notifies_viewer_and_installs_session_cookies():
-    client = Mock(spec=ImauthClient)
-    client.validate_session.return_value = False
     cookie = Cookie(
         name="TOKEN",
         value="fixture",
@@ -16,7 +14,7 @@ def test_login_and_restore_notifies_viewer_and_installs_session_cookies():
         secure=True,
     )
 
-    client.login.return_value = iter(
+    events = iter(
         [
             AuthEvent(status=AuthStatus.LOADING),
             AuthEvent(
@@ -26,13 +24,20 @@ def test_login_and_restore_notifies_viewer_and_installs_session_cookies():
             AuthEvent(status=AuthStatus.CONNECTED, cookies=[cookie]),
         ]
     )
+    get_cookies = Mock()
+    client = Mock(
+        spec=ImauthClient,
+        validate_session=Mock(return_value=False),
+        login=Mock(return_value=events),
+        get_cookies=get_cookies,
+    )
     viewer = Mock()
     cdp = Mock()
 
     login_and_restore(client, Platform.MUNPIA, cdp, viewer)
 
     viewer.assert_called_once_with("http://localhost/viewer")
-    client.get_cookies.assert_not_called()
+    get_cookies.assert_not_called()
     cdp.assert_called_once_with(
         "Storage.setCookies",
         cookies=[
@@ -49,18 +54,24 @@ def test_login_and_restore_notifies_viewer_and_installs_session_cookies():
 
 
 def test_login_and_restore_reuses_valid_session_without_starting_login():
-    client = Mock(spec=ImauthClient)
-    client.validate_session.return_value = True
-    client.get_cookies.return_value = [
-        Cookie(name="TOKEN", value="fixture", domain=".munpia.com")
-    ]
+    validate_session = Mock(return_value=True)
+    get_cookies = Mock(
+        return_value=[Cookie(name="TOKEN", value="fixture", domain=".munpia.com")]
+    )
+    login = Mock()
+    client = Mock(
+        spec=ImauthClient,
+        validate_session=validate_session,
+        get_cookies=get_cookies,
+        login=login,
+    )
     viewer = Mock()
     cdp = Mock()
 
     login_and_restore(client, Platform.MUNPIA, cdp, viewer)
 
-    client.validate_session.assert_called_once_with(Platform.MUNPIA)
-    client.get_cookies.assert_called_once_with(Platform.MUNPIA)
-    client.login.assert_not_called()
+    validate_session.assert_called_once_with(Platform.MUNPIA)
+    get_cookies.assert_called_once_with(Platform.MUNPIA)
+    login.assert_not_called()
     viewer.assert_not_called()
     cdp.assert_called_once()
